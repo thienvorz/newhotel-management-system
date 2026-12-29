@@ -1,6 +1,7 @@
 package com.hotelreservation.payment;
 
 import com.hotelreservation.domain.enums.PaymentGateway;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -8,6 +9,7 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 @Component
+@Profile("!loadtest")
 public class RazorpayStrategy implements PaymentGatewayStrategy {
     @Override public PaymentGateway gateway() { return PaymentGateway.RAZORPAY; }
 
