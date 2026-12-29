@@ -1,0 +1,67 @@
+{
+  "recordedAt": "2026-12-29T15:34:52.891Z",
+  "host": {
+    "cpu": "AMD Ryzen 5 3450U with Radeon Vega Mobile Gfx",
+    "logicalCpus": 8,
+    "ramGiB": 13.9,
+    "os": "Windows 11 Pro 10.0.26300"
+  },
+  "docker": {
+    "Platform": {
+      "Name": "Docker Desktop 4.38.0 (181591)"
+    },
+    "Version": "27.5.1",
+    "ApiVersion": "1.47",
+    "MinAPIVersion": "1.24",
+    "GitCommit": "4c9b3b0",
+    "GoVersion": "go1.22.11",
+    "Os": "linux",
+    "Arch": "amd64",
+    "KernelVersion": "5.15.167.4-microsoft-standard-WSL2",
+    "BuildTime": "2025-01-22T13:41:17.000000000+00:00",
+    "info": "cpus=8 memBytes=7214227456"
+  },
+  "containers": [
+    "hre-loadtest-app-1 | hre-loadtest:nolock",
+    "hre-loadtest-kafka-1 | confluentinc/cp-kafka:7.6.1",
+    "hre-loadtest-postgres-1 | postgres:16-alpine",
+    "hre-loadtest-zookeeper-1 | confluentinc/cp-zookeeper:7.6.1",
+    "hre-loadtest-redis-1 | redis:7-alpine",
+    "blog-db-1 | postgres:17",
+    "cron | practice-software-testing-cron"
+  ],
+  "images": [
+    "fix b7e0c3fd51bf",
+    "nolock 769043a6d5eb",
+    "main 24392d4f6209"
+  ],
+  "commits": {
+    "main": "d0dee0eb64b28c2585dc5641410198d26b0a9806",
+    "fix/booking-transaction": "92dda7455ad5150cbdd6a82bca4e44061d5480dd",
+    "experiment/no-redis-lock": "f097bc19223b8620c782864f22f0c5befacf4673"
+  },
+  "app": {
+    "instances": 1,
+    "java": "openjdk version \"21.0.13.1\" 2026-11-17 LTS",
+    "resourceLimits": "none",
+    "hikariMaxPool": 10,
+    "hikariMinIdle": 10,
+    "jvmMaxHeapMiB": 1722,
+    "tomcatMaxThreads": "Spring Boot default (200)"
+  },
+  "postgres": {
+    "version": "16.16",
+    "maxConnections": "100",
+    "sharedBuffers": "128MB"
+  },
+  "dataset": {
+    "users": 504,
+    "rooms": 2006,
+    "hotels": 2
+  },
+  "notes": [
+    "reservations, payments and room_inventory are truncated before every run",
+    "k6 runs in Docker on the same machine and shares CPU with the app",
+    "payment gateway is an in-process mock with no added latency"
+  ]
+}

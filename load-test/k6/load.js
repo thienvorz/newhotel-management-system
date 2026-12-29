@@ -8,7 +8,7 @@ const stage = (vus, i) => ({ executor: 'constant-vus', vus, duration: `${HOLD}s`
 const warm = __ENV.WARMUP === '1';
 export const options = {
   scenarios: warm
-    ? { warmup: { executor: 'constant-vus', vus: 50, duration: '20s' } }
+    ? { warmup: { executor: 'constant-vus', vus: 100, duration: `${__ENV.WARMUP_SECONDS || 180}s` } }
     : { vus_50: stage(50, 0), vus_100: stage(100, 1), vus_200: stage(200, 2) },
   summaryTrendStats: ['avg', 'min', 'med', 'p(95)', 'p(99)', 'max', 'count'],
   // Always-true thresholds: this is how k6 is told to report per-stage sub-metrics.

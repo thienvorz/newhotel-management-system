@@ -2,8 +2,9 @@
 // variant = tag of the image hre-loadtest:<variant> (main | fix | nolock)
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import os from 'node:os';
 import { join } from 'node:path';
-import { LT, API, compose, dbCheck, k6, log, reset, save, sleep, sql, token, up } from './lib.mjs';
+import { LT, API, compose, dbCheck, k6, log, reset, save, sleep, sql, sqlFile, token, up } from './lib.mjs';
 
 const [scenarios, variant, runsArg = '1'] = process.argv.slice(2);
 if (!scenarios || !variant) { console.error('usage: node run.mjs <contention,load|expiry> <main|fix|nolock> <1,2,3>'); process.exit(2); }
@@ -11,6 +12,9 @@ const runs = runsArg.split(',').map(Number);
 const names = scenarios.split(',');
 const count = (s, m) => s.metrics[m]?.values.count ?? 0;
 const OUTCOMES = ['r_200_confirmed', 'r_200_not_confirmed', 'r_409_redis_lock', 'r_409_already_booked', 'r_409_other', 'r_4xx_other', 'r_5xx', 'r_network_error'];
+
+/** Bookings per second in consecutive 10 s buckets, from created_at in the DB. */
+const timeline = () => JSON.parse(sql(`SELECT coalesce(json_agg(n / 10.0 ORDER BY b), '[]') FROM (SELECT floor(extract(epoch FROM created_at - (SELECT min(created_at) FROM reservations)) / 10) b, count(*) n FROM reservations GROUP BY 1) t`));
 
 async function contention(run) {
   for (const inventory of ['existing', 'missing']) {
@@ -27,8 +31,23 @@ async function contention(run) {
   }
 }
 
+/** Host CPU busy % over 5 s (all processes, not only Docker). */
+async function hostBusy() {
+  const snap = () => os.cpus().reduce((a, c) => { const t = Object.values(c.times).reduce((x, y) => x + y); return [a[0] + c.times.idle, a[1] + t]; }, [0, 0]);
+  const a = snap(); await sleep(5000); const b = snap();
+  return 100 * (1 - (b[0] - a[0]) / (b[1] - a[1]));
+}
+/** Other programs (Windows Update, browser) distort throughput: wait up to 5 min for a quiet host, and record the value either way. */
+async function quietHost(limit = 25) {
+  let busy;
+  for (let i = 0; i < 60; i++) { busy = await hostBusy(); if (busy < limit) break; if (i % 6 === 0) log(`host busy ${busy.toFixed(0)}%, waiting`); }
+  if (busy >= limit) log(`WARNING: host still ${busy.toFixed(0)}% busy`);
+  return +busy.toFixed(1);
+}
+
 async function load(run) {
   await reset();
+  const hostBusyBeforePct = await quietHost();
   const raw = `results/${variant}/load/run${run}.k6.json`;
   // Sample container CPU/memory once in the middle of each 60 s stage.
   const stats = [];
@@ -55,8 +74,8 @@ async function load(run) {
   }));
   const db = dbCheck();
   const ok200 = count(s, 'r_200_confirmed');
-  const res = { scenario: 'load', variant, run, at: new Date().toISOString(), holdSeconds: HOLD, stages, errorSamples: errors,
-    http200Confirmed: ok200, dbMatchesHttp: db.reservationsByStatus.CONFIRMED === ok200, db, dockerStats: stats };
+  const res = { scenario: 'load', variant, run, at: new Date().toISOString(), holdSeconds: HOLD, hostBusyBeforePct, stages, errorSamples: errors,
+    http200Confirmed: ok200, dbMatchesHttp: db.reservationsByStatus.CONFIRMED === ok200, db, bookingsPerSecondBy10s: timeline(), dockerStats: stats };
   save(join(LT, `results/${variant}/load/run${run}.json`), res);
   for (const [k, v] of Object.entries(stages)) log(`load ${variant} #${run} ${k} rps=${v.throughputRps.toFixed(1)} p50=${v.p50.toFixed(0)} p95=${v.p95.toFixed(0)} p99=${v.p99.toFixed(0)} err=${(v.errorRate * 100).toFixed(2)}%`);
   log('dbMatchesHttp', res.dbMatchesHttp, JSON.stringify(db));
@@ -102,7 +121,11 @@ async function expiry(run) {
 }
 
 await up(variant, { windowMinutes: names.includes('expiry') ? 1 : 15 });
-log('warm-up 20s'); k6('load.js', null, { WARMUP: '1' });
+sqlFile('reset.sql'); // otherwise warm-up hits rooms booked earlier and only warms the 409 path
+// The JVM is still JIT-compiling at first: throughput keeps rising until it is warm.
+const warmupSeconds = Number(process.env.WARMUP_SECONDS || 180);
+log(`warm-up ${warmupSeconds}s at 100 VUs`); k6('load.js', null, { WARMUP: '1', WARMUP_SECONDS: warmupSeconds });
+log('warm-up bookings/s per 10 s:', timeline().join(' '));
 for (const run of runs) for (const n of names) await ({ contention, load, expiry })[n](run);
 const appLog = compose(['logs', '--no-log-prefix', 'app']);
 log('app log lines with ERROR:', appLog.split('\n').filter((l) => / ERROR /.test(l)).length);

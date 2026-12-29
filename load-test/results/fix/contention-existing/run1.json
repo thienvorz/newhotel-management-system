@@ -1,0 +1,45 @@
+{
+  "scenario": "contention",
+  "inventory": "existing",
+  "variant": "fix",
+  "run": 1,
+  "at": "2026-12-29T15:00:16.795Z",
+  "requests": 500,
+  "r_200_confirmed": 1,
+  "r_200_not_confirmed": 0,
+  "r_409_redis_lock": 467,
+  "r_409_already_booked": 32,
+  "r_409_other": 0,
+  "r_4xx_other": 0,
+  "r_5xx": 0,
+  "r_network_error": 0,
+  "startLatenessMs": {
+    "min": 0,
+    "med": 12,
+    "p(95)": 22,
+    "p(99)": 23,
+    "max": 23
+  },
+  "latencyMs": {
+    "med": 241.4008295,
+    "p(95)": 519.76515705,
+    "p(99)": 543.52273089,
+    "max": 554.038385,
+    "min": 15.912792
+  },
+  "errorSamples": {},
+  "db": {
+    "reservationsByStatus": {
+      "CONFIRMED": 1
+    },
+    "doubleBookedRoomNights": 0,
+    "activeNights": 1,
+    "inventoryRows": 1,
+    "inventoryBooked": 1,
+    "bookedWithoutActiveReservation": 0,
+    "activeNightsWithoutInventory": 0,
+    "paymentsByStatus": {
+      "SUCCESS": 1
+    }
+  }
+}

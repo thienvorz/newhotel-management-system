@@ -1,0 +1,43 @@
+{
+  "scenario": "contention",
+  "inventory": "missing",
+  "variant": "main",
+  "run": 2,
+  "at": "2026-12-29T14:02:42.866Z",
+  "requests": 500,
+  "r_200_confirmed": 0,
+  "r_200_not_confirmed": 0,
+  "r_409_redis_lock": 472,
+  "r_409_already_booked": 0,
+  "r_409_other": 0,
+  "r_4xx_other": 0,
+  "r_5xx": 28,
+  "r_network_error": 0,
+  "startLatenessMs": {
+    "min": 1,
+    "med": 13.5,
+    "p(95)": 24,
+    "p(99)": 147.01,
+    "max": 149
+  },
+  "latencyMs": {
+    "min": 76.963722,
+    "med": 859.2232965000001,
+    "p(95)": 1242.9939217499996,
+    "p(99)": 1291.77030175,
+    "max": 1302.970239
+  },
+  "errorSamples": {
+    "N Query requires transaction be in progress, but no transaction is known to be in progress": 28
+  },
+  "db": {
+    "reservationsByStatus": {},
+    "doubleBookedRoomNights": 0,
+    "activeNights": 0,
+    "inventoryRows": 0,
+    "inventoryBooked": 0,
+    "bookedWithoutActiveReservation": 0,
+    "activeNightsWithoutInventory": 0,
+    "paymentsByStatus": {}
+  }
+}
