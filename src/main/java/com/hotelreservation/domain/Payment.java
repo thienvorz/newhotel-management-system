@@ -14,6 +14,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 
 @Entity
 @Table(name = "payments")
@@ -41,7 +42,11 @@ public class Payment extends BaseEntity {
     @Column(name = "transaction_ref")
     private String transactionRef;
 
+    /** How many times reconciliation has asked the gateway about this payment. */
     @Column(nullable = false)
     @Builder.Default
     private int attempts = 0;
+
+    @Column(name = "next_check_at", nullable = false)
+    private Instant nextCheckAt;
 }

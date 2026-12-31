@@ -34,6 +34,24 @@ tar cf - Dockerfile pom.xml src | docker build -t hre-loadtest:async-payment -  
 WARMUP_SECONDS=180 node load-test/slow-gateway.mjs async-payment 10 2
 ```
 
+## Mất webhook và app chết giữa chừng: không mất tiền của khách
+
+Bỏ ngẫu nhiên 30% webhook, 40 luồng đặt phòng liên tục, `docker kill` app sau 15 giây rồi khởi động lại. Sau đó đối chiếu sổ của gateway giả lập (nằm ngoài app) với DB.
+
+| Lượt | Gateway đã trừ tiền | DB chưa biết lúc app chết | Đối soát tìm lại | Trừ tiền mà không có phòng hay hoàn tiền |
+|---|---|---|---|---|
+| 1 | 333 | 120 | 120 | **0** |
+| 2 | 419 | 170 | 170 | **0** |
+
+- Mọi đơn đã trả tiền đều được `CONFIRMED`; mọi đơn khác được hủy và trả phòng, khoảng 110 giây sau khi bắt đầu khởi động lại app.
+- Để đo nhanh, kịch bản này hỏi gateway sau 10 giây và quét mỗi 5 giây; mặc định của app là 2 phút và 1 phút. Hạn thanh toán là 1 phút thay vì 15.
+- Gateway là giả lập; chưa thử với Stripe thật.
+
+```bash
+tar cf - Dockerfile pom.xml src | docker build -t hre-loadtest:reconcile -
+node load-test/lost-webhooks.mjs reconcile 1
+```
+
 ## Bug phát hiện
 
 1. **`main` không đặt được phòng.** `book()` gọi `reserveInventory()` và `settlePayment()` trong cùng class, bỏ qua proxy của Spring nên `@Transactional` không có tác dụng. Truy vấn `FOR UPDATE` ném `Query requires transaction be in progress`. Đã sửa trên nhánh `fix/booking-transaction` bằng `TransactionTemplate`. Test JUnit lúc đó không bắt được vì chỉ yêu cầu số thành công ≤ 1; sau khi đo đã sửa thành đúng 1.

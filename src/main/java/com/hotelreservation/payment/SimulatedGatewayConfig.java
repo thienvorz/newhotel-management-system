@@ -15,7 +15,7 @@ public class SimulatedGatewayConfig {
     @Value("${app.payment.simulated-delay}")
     private Duration delay;
 
-    @Bean PaymentGatewayStrategy stripe(SimulatedWebhookSender sender)   { return new SimulatedGateway(PaymentGateway.STRIPE, 92, delay, sender); }
-    @Bean PaymentGatewayStrategy razorpay(SimulatedWebhookSender sender) { return new SimulatedGateway(PaymentGateway.RAZORPAY, 90, delay, sender); }
-    @Bean PaymentGatewayStrategy paypal(SimulatedWebhookSender sender)   { return new SimulatedGateway(PaymentGateway.PAYPAL, 88, delay, sender); }
+    @Bean PaymentGatewayStrategy stripe(SimulatedLedger ledger, SimulatedWebhookSender sender)   { return new SimulatedGateway(PaymentGateway.STRIPE, 92, delay, ledger, sender); }
+    @Bean PaymentGatewayStrategy razorpay(SimulatedLedger ledger, SimulatedWebhookSender sender) { return new SimulatedGateway(PaymentGateway.RAZORPAY, 90, delay, ledger, sender); }
+    @Bean PaymentGatewayStrategy paypal(SimulatedLedger ledger, SimulatedWebhookSender sender)   { return new SimulatedGateway(PaymentGateway.PAYPAL, 88, delay, ledger, sender); }
 }

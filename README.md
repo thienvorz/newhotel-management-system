@@ -70,6 +70,7 @@ PAYMENT_PENDING --(paid)--> CONFIRMED --(customer cancels)--> CANCELLED + refund
 - **Delivered twice**: the event id is stored in the same transaction as the change, so repeats do nothing
 - **Racing with expiry or cancellation**: all three lock the reservation row first, so each sees the other's result
 - **Paid too late**: the payment becomes `REFUND_PENDING` and a job retries the refund until the gateway accepts it
+- **Never arrives**: a job asks the gateway about payments still open after 2 minutes, backing off to once an hour; expiry also asks before releasing a room
 - **Customer submits twice**: the same `Idempotency-Key` returns the same reservation
 
 Gateways are simulated: they settle after a second and call the webhook over real HTTP. Set `PAYMENT_WEBHOOK_SECRET` (and `JWT_SECRET`) outside development, because anyone who knows the default can confirm bookings.

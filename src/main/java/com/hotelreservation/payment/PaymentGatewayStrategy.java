@@ -15,6 +15,9 @@ public interface PaymentGatewayStrategy {
      */
     void requestPayment(PaymentRequest request);
 
+    /** What the gateway knows about this reservation's payment; throws if it can't be reached. */
+    PaymentLookup lookUp(Long reservationId);
+
     /** Must be safe to repeat for the same transaction. */
     PaymentResult refund(String transactionRef);
 }

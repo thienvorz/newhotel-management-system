@@ -8,8 +8,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Calls the gateway off the request thread, holding neither a DB connection nor a lock.
- * If every attempt fails, or the app dies first, no webhook arrives and the reservation
- * simply expires, so nothing here needs to be durable.
+ * If every attempt fails, or the app dies first, the reservation expires and reconciliation
+ * finds out whether the gateway charged anyone, so nothing here needs to be durable.
  */
 @Slf4j
 @Component

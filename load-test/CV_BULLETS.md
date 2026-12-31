@@ -13,6 +13,7 @@ Alternative for the third bullet:
 On the `feat/async-payment` branch:
 
 - Moved payment out of the booking transaction to signed, idempotent webhooks: with a simulated gateway that takes 1 s, throughput at 100 virtual users rose from about 10 to 123–131 bookings/s using the same 10-connection pool.
+- Built payment reconciliation that survives lost webhooks and crashes: after dropping 30% of webhooks and killing the app mid-payment, all 752 charges in 2 runs ended as confirmed bookings, including 290 the app had not recorded when it died (simulated gateway).
 
 ## Sources
 
@@ -25,5 +26,6 @@ On the `feat/async-payment` branch:
 | 100 room-nights, median 30 s, at most 61 s | [run1](results/fix/expiry/run1.json), [run2](results/fix/expiry/run2.json), [run3](results/fix/expiry/run3.json) |
 | 4-core laptop, single instance | [environment.json](results/environment.json) |
 | About 10 vs 123–131 bookings/s | [sync](results/slow-gateway/sync-payment-pool10/), [async](results/slow-gateway/async-payment-pool10/) |
+| 752 charges, 290 recovered | [run1](results/lost-webhooks/reconcile/run1.json), [run2](results/lost-webhooks/reconcile/run2.json) |
 
 Medians for all scenarios: [SUMMARY.md](results/SUMMARY.md).

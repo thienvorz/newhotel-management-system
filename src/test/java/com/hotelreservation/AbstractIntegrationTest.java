@@ -43,5 +43,6 @@ public abstract class AbstractIntegrationTest {
         // Background jobs would race with assertions; tests call them directly.
         registry.add("app.reservation.expiry-interval", () -> "PT1H");
         registry.add("app.payment.refund-interval", () -> "PT1H");
+        registry.add("app.payment.reconcile-interval", () -> "PT1H");
     }
 }
