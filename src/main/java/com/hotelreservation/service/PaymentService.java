@@ -1,22 +1,19 @@
 package com.hotelreservation.service;
 
-import com.hotelreservation.config.KafkaTopicsConfig;
 import com.hotelreservation.domain.Payment;
+import com.hotelreservation.domain.Reservation;
 import com.hotelreservation.domain.enums.PaymentGateway;
 import com.hotelreservation.domain.enums.PaymentStatus;
-import com.hotelreservation.event.EventPublisher;
-import com.hotelreservation.event.PaymentEvent;
 import com.hotelreservation.payment.PaymentGatewayFactory;
 import com.hotelreservation.payment.PaymentResult;
 import com.hotelreservation.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.retry.annotation.Backoff;
-import org.springframework.retry.annotation.Retryable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
+import java.time.Instant;
 
 @Slf4j
 @Service
@@ -25,63 +22,41 @@ public class PaymentService {
 
     private final PaymentGatewayFactory gatewayFactory;
     private final PaymentRepository paymentRepository;
-    private final EventPublisher eventPublisher;
 
-    @Transactional
-    public Payment charge(Long reservationId, BigDecimal amount, PaymentGateway gateway) {
-        Payment payment = Payment.builder()
-                .reservationId(reservationId)
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void createPending(Reservation reservation, PaymentGateway gateway) {
+        paymentRepository.save(Payment.builder()
+                .reservationId(reservation.getId())
                 .gateway(gateway)
-                .amount(amount)
+                .amount(reservation.getTotalAmount())
                 .status(PaymentStatus.INITIATED)
-                .attempts(0)
-                .build();
+                .build());
+    }
 
-        PaymentResult result = attemptCharge(gateway, amount, "res-" + reservationId, payment);
-        payment.setAttempts(payment.getAttempts() + 1);
-
-        if (result.success()) {
-            payment.setStatus(PaymentStatus.SUCCESS);
-            payment.setTransactionRef(result.transactionRef());
-            paymentRepository.save(payment);
-            eventPublisher.publish(KafkaTopicsConfig.PAYMENT_COMPLETED, reservationId.toString(),
-                    new PaymentEvent(payment.getId(), reservationId, gateway, amount, PaymentStatus.SUCCESS, java.time.Instant.now()));
-        } else {
-            payment.setStatus(PaymentStatus.FAILED);
-            paymentRepository.save(payment);
-            eventPublisher.publish(KafkaTopicsConfig.PAYMENT_FAILED, reservationId.toString(),
-                    new PaymentEvent(payment.getId(), reservationId, gateway, amount, PaymentStatus.FAILED, java.time.Instant.now()));
-        }
-        return payment;
+    /** Records that money must go back, in the caller's transaction; processPendingRefunds() sends it. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requestRefund(Long reservationId) {
+        Payment payment = paymentRepository.findByReservationId(reservationId)
+                .orElseThrow(() -> new IllegalStateException("No payment for reservation " + reservationId));
+        payment.setStatus(PaymentStatus.REFUND_PENDING);
     }
 
     /**
-     * Retry transient gateway failures with exponential backoff. Idempotent from
-     * the caller's perspective because we key off the reservation reference.
+     * Not transactional: the gateway call must not hold a DB connection. A refund that was sent
+     * but not recorded is sent again, which gateways treat as the same refund.
      */
-    @Retryable(retryFor = TransientPaymentException.class, maxAttempts = 3,
-            backoff = @Backoff(delay = 200, multiplier = 2))
-    protected PaymentResult attemptCharge(PaymentGateway gateway, BigDecimal amount, String ref, Payment payment) {
-        PaymentResult result = gatewayFactory.resolve(gateway).charge(amount, ref);
-        if (!result.success()) {
-            log.warn("Payment attempt failed for {}: {}", ref, result.message());
+    public void processPendingRefunds() {
+        for (Payment payment : paymentRepository.findByStatus(PaymentStatus.REFUND_PENDING)) {
+            try {
+                PaymentResult result = gatewayFactory.resolve(payment.getGateway()).refund(payment.getTransactionRef());
+                if (result.success()) {
+                    paymentRepository.markRefunded(payment.getId(), Instant.now());
+                } else {
+                    log.warn("Refund for reservation {} rejected, will retry: {}", payment.getReservationId(), result.message());
+                }
+            } catch (RuntimeException e) {
+                log.warn("Refund for reservation {} failed, will retry", payment.getReservationId(), e);
+            }
         }
-        return result;
-    }
-
-    @Transactional
-    public Payment refund(Long reservationId) {
-        Payment payment = paymentRepository.findByReservationId(reservationId)
-                .orElseThrow(() -> new IllegalStateException("No payment for reservation " + reservationId));
-        if (payment.getStatus() == PaymentStatus.SUCCESS) {
-            gatewayFactory.resolve(payment.getGateway()).refund(payment.getTransactionRef());
-            payment.setStatus(PaymentStatus.REFUNDED);
-            paymentRepository.save(payment);
-        }
-        return payment;
-    }
-
-    static class TransientPaymentException extends RuntimeException {
-        TransientPaymentException(String m) { super(m); }
     }
 }

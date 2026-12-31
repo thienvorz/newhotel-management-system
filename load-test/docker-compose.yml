@@ -58,3 +58,4 @@ services:
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       JWT_SECRET: loadtest-only-secret-loadtest-only-secret-loadtest-only-secret-0
       APP_RESERVATION_PAYMENTWINDOWMINUTES: ${PAYMENT_WINDOW_MINUTES:-15}
+      SPRING_DATASOURCE_HIKARI_MAXIMUMPOOLSIZE: ${DB_POOL_SIZE:-10}

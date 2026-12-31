@@ -2,41 +2,36 @@
 
 ```mermaid
 sequenceDiagram
-    participant C as Customer
-    participant API as ReservationController
-    participant SVC as ReservationService
-    participant RLK as Redis Lock
+    actor Customer
+    participant API as Reservation API
+    participant Redis
     participant DB as PostgreSQL
-    participant PAY as PaymentService
-    participant K as Kafka
+    participant GW as Payment gateway
+    participant Hook as Payment webhook
 
-    C->>API: POST /reservations
-    API->>SVC: book(userId, req)
-    SVC->>RLK: tryAcquire(lock:room:{id}) [Layer 1]
-    alt lock held elsewhere
-        RLK-->>SVC: null
-        SVC-->>C: 409 room busy
-    else acquired
-        RLK-->>SVC: token
-        SVC->>DB: SELECT ... FOR UPDATE room + inventory [Layer 2]
-        alt any night reserved
-            SVC-->>C: 409 already booked
-        else free
-            SVC->>DB: INSERT reservation (PAYMENT_PENDING)
-            SVC->>DB: UPSERT inventory (@Version) [Layer 3/4]
-            SVC->>K: publish ReservationCreated, InventoryUpdated
-            SVC->>PAY: charge() [retry x3]
-            alt payment success
-                PAY->>K: PaymentCompleted
-                SVC->>DB: reservation -> CONFIRMED
-                SVC->>K: ReservationConfirmed
-                SVC-->>C: 201 confirmed
-            else payment failed
-                PAY->>K: PaymentFailed
-                SVC->>DB: release inventory, reservation -> CANCELLED
-                SVC-->>C: 409 payment failed
-            end
+    Customer->>API: POST /reservations (Idempotency-Key)
+    API->>Redis: SET lock:room:{id} NX PX ttl
+    alt lock held elsewhere, or a night already booked
+        API-->>Customer: 409 room unavailable
+    else room free
+        API->>DB: lock inventory rows, INSERT reservation (PAYMENT_PENDING) + payment, COMMIT
+        API->>Redis: release lock
+        API-->>Customer: 200 PAYMENT_PENDING
+        API-)GW: request payment (no lock or DB connection held)
+        loop until settled
+            Customer->>API: GET /reservations/{id}
         end
-        SVC->>RLK: release(token)
+        GW-)Hook: signed outcome (redelivered until 2xx)
+        Hook->>DB: record event id, SELECT reservation FOR UPDATE
+        alt repeated event
+            Hook->>Hook: ignore
+        else paid, still PAYMENT_PENDING
+            Hook->>DB: CONFIRMED
+        else paid, but already expired or cancelled
+            Hook->>DB: payment REFUND_PENDING (a job sends the refund)
+        else payment failed
+            Hook->>DB: release inventory, CANCELLED
+        end
+        Hook-->>GW: 200
     end
 ```

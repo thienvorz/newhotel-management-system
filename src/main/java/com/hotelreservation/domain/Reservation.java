@@ -54,6 +54,10 @@ public class Reservation extends BaseEntity {
     @Column(name = "expires_at")
     private Instant expiresAt;
 
+    /** Client-chosen key, unique per customer, that makes retrying a booking safe. */
+    @Column(name = "idempotency_key", length = 64, updatable = false)
+    private String idempotencyKey;
+
     @Version
     private Long version;
 }

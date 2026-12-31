@@ -10,6 +10,10 @@ Alternative for the third bullet:
 
 - Verified that the expiry scheduler released all 100 room-nights held by 50 unpaid bookings in each of 3 runs, a median 30 s and at most 61 s after expiry, without affecting paid bookings.
 
+On the `feat/async-payment` branch:
+
+- Moved payment out of the booking transaction to signed, idempotent webhooks: with a simulated gateway that takes 1 s, throughput at 100 virtual users rose from about 10 to 123–131 bookings/s using the same 10-connection pool.
+
 ## Sources
 
 | Number | File |
@@ -20,5 +24,6 @@ Alternative for the third bullet:
 | Lock disabled: no double bookings; 9, 7 and 2 HTTP 500s | [contention-missing](results/nolock/contention-missing/), [contention-existing](results/nolock/contention-existing/) |
 | 100 room-nights, median 30 s, at most 61 s | [run1](results/fix/expiry/run1.json), [run2](results/fix/expiry/run2.json), [run3](results/fix/expiry/run3.json) |
 | 4-core laptop, single instance | [environment.json](results/environment.json) |
+| About 10 vs 123–131 bookings/s | [sync](results/slow-gateway/sync-payment-pool10/), [async](results/slow-gateway/async-payment-pool10/) |
 
 Medians for all scenarios: [SUMMARY.md](results/SUMMARY.md).

@@ -12,10 +12,32 @@ Kết quả đầy đủ: [results/SUMMARY.md](results/SUMMARY.md) · Cấu hìn
 | Đơn không thanh toán có được trả phòng? | Có, đủ 100/100 đêm phòng mỗi lượt; trễ median 29,7 giây, lâu nhất 60,3 giây sau hạn |
 | Redis lock đóng góp gì? | Không phải lớp quyết định việc chống trùng: tắt đi vẫn 0 trùng. Nó tránh 2–9 lỗi 500 mỗi đợt 500 request khi phòng/ngày chưa có dòng inventory, và giảm p95 lúc tranh chấp |
 
+## Gateway chậm 1 giây: thanh toán đồng bộ và bất đồng bộ
+
+100 VU, mỗi VU đặt phòng riêng, 30 giây ổn định mỗi lượt. Đơn/giây tính theo đơn **đã thanh toán** trong DB.
+
+| Bản | Gateway | Pool DB | Đơn/giây (từng lượt) | p50 HTTP | p95 HTTP |
+|---|---|---|---|---|---|
+| Đồng bộ | 0 ms | 10 | 136 / 193 | 653 / 494 ms | 1.227 / 933 ms |
+| Đồng bộ | 1 giây | 10 | **9,7 / 9,3** | 10.124 / 10.088 ms | 13.062 / 15.708 ms |
+| Đồng bộ | 1 giây | 50 | 34 / 43 | 2.876 / 2.303 ms | 4.201 / 3.350 ms |
+| **Bất đồng bộ** | 1 giây | 10 | **123 / 131** | 771 / 696 ms | 1.503 / 1.392 ms |
+
+- **Nguyên nhân:** bản đồng bộ giữ một kết nối DB trong suốt lúc chờ gateway, nên trần là 10 kết nối / 1 giây = 10 đơn/giây. Tăng pool chỉ nâng trần.
+- **Cách sửa:** `POST /reservations` giữ phòng rồi trả về ngay; kết quả đến qua webhook. Độ trễ của gateway không còn chiếm kết nối.
+- **Cái giá:** HTTP trả về `PAYMENT_PENDING`, đơn được xác nhận khoảng 1,3 giây sau khi giữ phòng (trung vị). Mỗi đơn tốn thêm một request và một transaction cho webhook, nên thấp hơn bản đồng bộ với gateway 0 ms.
+- **Tính đúng đắn không đổi:** 0 lỗi, 0 trùng phòng. 500 request tranh 1 phòng vẫn đúng 1 đơn thắng; 50 đơn không trả tiền trả đủ 100 đêm phòng.
+- **Độ tin cậy:** mỗi cấu hình chỉ 2 lượt, dao động tới khoảng 40% giữa các lượt. Ba lượt đầu của bản bất đồng bộ (45–88 đơn/giây) bị loại vì máy đang chạy việc khác, xem [results/discarded](results/discarded/README.md).
+
+```bash
+tar cf - Dockerfile pom.xml src | docker build -t hre-loadtest:async-payment -   # bản đồng bộ: build từ commit 4ecd0be
+WARMUP_SECONDS=180 node load-test/slow-gateway.mjs async-payment 10 2
+```
+
 ## Bug phát hiện
 
 1. **`main` không đặt được phòng.** `book()` gọi `reserveInventory()` và `settlePayment()` trong cùng class, bỏ qua proxy của Spring nên `@Transactional` không có tác dụng. Truy vấn `FOR UPDATE` ném `Query requires transaction be in progress`. Đã sửa trên nhánh `fix/booking-transaction` bằng `TransactionTemplate`. Test JUnit lúc đó không bắt được vì chỉ yêu cầu số thành công ≤ 1; sau khi đo đã sửa thành đúng 1.
-2. **Vi phạm unique constraint trả 500 thay vì 409.** Chỉ thấy khi tắt Redis lock. Chưa sửa.
+2. **Vi phạm unique constraint trả 500 thay vì 409.** Chỉ thấy khi tắt Redis lock. Đã xử lý trên nhánh `feat/async-payment`, chưa đo lại với bản tắt lock.
 3. **Tài khoản seed không đăng nhập được** bằng `password123` như README gốc ghi, và sai mật khẩu trả 500 thay vì 401. Đã sửa sau khi đo.
 4. **Ai cũng đăng ký được quyền ADMIN**, vì `/auth/register` nhận `role` từ client. Đã sửa sau khi đo: đăng ký luôn tạo `CUSTOMER`.
 
