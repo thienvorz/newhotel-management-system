@@ -26,6 +26,9 @@ public abstract class AbstractIntegrationTest {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
+        // No broker here: don't spend minutes of context startup and shutdown waiting for one.
+        registry.add("spring.kafka.listener.auto-startup", () -> false);
+        registry.add("spring.kafka.admin.auto-create", () -> false);
         // Kafka + Redis are typically added as further containers; omitted here for brevity.
     }
 }

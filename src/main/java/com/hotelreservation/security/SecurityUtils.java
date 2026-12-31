@@ -1,14 +1,16 @@
 package com.hotelreservation.security;
 
+import com.hotelreservation.domain.Hotel;
 import com.hotelreservation.domain.User;
 import com.hotelreservation.exception.BusinessException;
 import com.hotelreservation.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
 
-/** Resolves the currently authenticated user's id from the security context. */
+/** Resolves the currently authenticated user from the security context and checks hotel ownership. */
 @Component
 @RequiredArgsConstructor
 public class SecurityUtils {
@@ -28,5 +30,14 @@ public class SecurityUtils {
             throw new BusinessException("Not authenticated", HttpStatus.UNAUTHORIZED);
         }
         return auth.getName();
+    }
+
+    /** Admins may change any hotel, managers only their own. */
+    public void requireCanManage(Hotel hotel) {
+        boolean admin = SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+        if (!admin && !hotel.getManager().getEmail().equals(currentEmail())) {
+            throw new AccessDeniedException("Not the manager of hotel " + hotel.getId());
+        }
     }
 }

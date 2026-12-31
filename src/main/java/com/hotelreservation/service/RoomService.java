@@ -8,6 +8,7 @@ import com.hotelreservation.exception.ResourceNotFoundException;
 import com.hotelreservation.mapper.RoomMapper;
 import com.hotelreservation.repository.HotelRepository;
 import com.hotelreservation.repository.RoomRepository;
+import com.hotelreservation.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,11 +22,13 @@ public class RoomService {
     private final RoomRepository roomRepository;
     private final HotelRepository hotelRepository;
     private final RoomMapper roomMapper;
+    private final SecurityUtils securityUtils;
 
     @Transactional
     public RoomResponse addRoom(Long hotelId, RoomRequest req) {
         Hotel hotel = hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel not found: " + hotelId));
+        securityUtils.requireCanManage(hotel);
         Room room = Room.builder()
                 .hotel(hotel)
                 .roomNumber(req.roomNumber())

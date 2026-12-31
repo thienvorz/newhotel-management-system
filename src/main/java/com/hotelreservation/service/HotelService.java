@@ -8,6 +8,7 @@ import com.hotelreservation.exception.ResourceNotFoundException;
 import com.hotelreservation.mapper.HotelMapper;
 import com.hotelreservation.repository.HotelRepository;
 import com.hotelreservation.repository.UserRepository;
+import com.hotelreservation.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
@@ -23,6 +24,7 @@ public class HotelService {
     private final HotelRepository hotelRepository;
     private final UserRepository userRepository;
     private final HotelMapper hotelMapper;
+    private final SecurityUtils securityUtils;
 
     @Transactional
     public HotelResponse create(HotelRequest req, String managerEmail) {
@@ -50,7 +52,7 @@ public class HotelService {
     @CacheEvict(value = "hotels", key = "#id")
     @Transactional
     public HotelResponse update(Long id, HotelRequest req) {
-        Hotel hotel = find(id);
+        Hotel hotel = findManaged(id);
         hotel.setName(req.name());
         hotel.setDescription(req.description());
         hotel.setCity(req.city());
@@ -63,14 +65,20 @@ public class HotelService {
     @CacheEvict(value = "hotels", key = "#id")
     @Transactional
     public void delete(Long id) {
-        Hotel hotel = find(id);
+        Hotel hotel = findManaged(id);
         hotel.setActive(false); // soft delete keeps historical reservations intact
     }
 
     @CacheEvict(value = "hotels", key = "#id")
     @Transactional
     public void addImage(Long id, String url) {
-        find(id).getImageUrls().add(url);
+        findManaged(id).getImageUrls().add(url);
+    }
+
+    private Hotel findManaged(Long id) {
+        Hotel hotel = find(id);
+        securityUtils.requireCanManage(hotel);
+        return hotel;
     }
 
     private Hotel find(Long id) {
