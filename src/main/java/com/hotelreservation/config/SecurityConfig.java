@@ -45,6 +45,7 @@ public class SecurityConfig {
                     "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**",
                     "/actuator/**")
                 .permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook").permitAll() // checked by signature
                 .requestMatchers(HttpMethod.GET, "/api/v1/hotels/*", "/api/v1/hotels/*/rooms").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())

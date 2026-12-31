@@ -3,8 +3,8 @@
 import { API_BASE } from "./config.js";
 import { getTokens, setTokens, clearTokens } from "./auth.js";
 
-async function raw(path, { method = "GET", body, auth = true, _retried = false } = {}) {
-  const headers = { "Content-Type": "application/json" };
+async function raw(path, { method = "GET", body, auth = true, headers: extraHeaders = {}, _retried = false } = {}) {
+  const headers = { "Content-Type": "application/json", ...extraHeaders };
   const tokens = getTokens();
   if (auth && tokens?.accessToken) {
     headers.Authorization = `Bearer ${tokens.accessToken}`;
@@ -19,7 +19,7 @@ async function raw(path, { method = "GET", body, auth = true, _retried = false }
   // Try a single silent refresh on expiry, then replay the request.
   if (res.status === 401 && auth && !_retried && tokens?.refreshToken) {
     const refreshed = await tryRefresh(tokens.refreshToken);
-    if (refreshed) return raw(path, { method, body, auth, _retried: true });
+    if (refreshed) return raw(path, { method, body, auth, headers: extraHeaders, _retried: true });
     clearTokens();
   }
 
@@ -76,7 +76,10 @@ export const api = {
   addRoom: (hotelId, payload) => raw(`/hotels/${hotelId}/rooms`, { method: "POST", body: payload }),
 
   // Reservations
-  book: (payload) => raw("/reservations", { method: "POST", body: payload }),
+  // Reuse the same key when retrying the same booking: the API then returns the original one.
+  book: (payload, idempotencyKey) =>
+    raw("/reservations", { method: "POST", body: payload, headers: { "Idempotency-Key": idempotencyKey } }),
+  getReservation: (id) => raw(`/reservations/${id}`),
   myReservations: () => raw("/reservations/me"),
   cancel: (id) => raw(`/reservations/${id}/cancel`, { method: "POST" }),
 

@@ -1,4 +1,8 @@
 spring:
+  task:
+    scheduling:
+      pool:
+        size: 2                                # a slow refund call must not delay expiry
   application:
     name: hotel-reservation-engine
   datasource:
@@ -44,6 +48,12 @@ app:
     lock-ttl-seconds: 120                      # Redis distributed lock TTL for a room hold
     payment-window-minutes: 15                 # how long a PAYMENT_PENDING reservation is held
     max-retry: 3                               # optimistic-lock retry attempts
+    expiry-interval: PT1M                      # how often unpaid reservations are released
+  payment:
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:dev-only-webhook-secret}  # anyone who knows it can confirm bookings
+    webhook-url: http://localhost:${server.port:8080}/api/v1/payments/webhook  # where simulated gateways report
+    simulated-delay: PT1S                      # how long a simulated gateway takes to settle
+    refund-interval: PT10S                     # how often pending refunds are sent
   ratelimit:
     capacity: 100
     refill-per-minute: 100

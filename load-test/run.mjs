@@ -2,9 +2,8 @@
 // variant = tag of the image hre-loadtest:<variant> (main | fix | nolock)
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import os from 'node:os';
 import { join } from 'node:path';
-import { LT, API, compose, dbCheck, k6, log, reset, save, sleep, sql, sqlFile, token, up } from './lib.mjs';
+import { LT, API, compose, dbCheck, k6, log, quietHost, reset, save, settle, sleep, sql, sqlFile, token, up } from './lib.mjs';
 
 const [scenarios, variant, runsArg = '1'] = process.argv.slice(2);
 if (!scenarios || !variant) { console.error('usage: node run.mjs <contention,load|expiry> <main|fix|nolock> <1,2,3>'); process.exit(2); }
@@ -22,6 +21,7 @@ async function contention(run) {
     if (inventory === 'existing') sql("INSERT INTO room_inventory (room_id, stay_date, booked) SELECT 100001, (now() at time zone 'utc')::date + 30, false");
     const raw = `results/${variant}/contention-${inventory}/run${run}.k6.json`;
     const errors = k6('contention.js', raw);
+    await settle();
     const s = JSON.parse(readFileSync(join(LT, raw)));
     const res = { scenario: 'contention', inventory, variant, run, at: new Date().toISOString(), requests: count(s, 'http_reqs'),
       ...Object.fromEntries(OUTCOMES.map((o) => [o, count(s, o)])),
@@ -29,20 +29,6 @@ async function contention(run) {
     save(join(LT, `results/${variant}/contention-${inventory}/run${run}.json`), res);
     log(`contention/${inventory} ${variant} #${run}`, JSON.stringify(Object.fromEntries(OUTCOMES.map((o) => [o, res[o]]))), 'db', JSON.stringify(res.db));
   }
-}
-
-/** Host CPU busy % over 5 s (all processes, not only Docker). */
-async function hostBusy() {
-  const snap = () => os.cpus().reduce((a, c) => { const t = Object.values(c.times).reduce((x, y) => x + y); return [a[0] + c.times.idle, a[1] + t]; }, [0, 0]);
-  const a = snap(); await sleep(5000); const b = snap();
-  return 100 * (1 - (b[0] - a[0]) / (b[1] - a[1]));
-}
-/** Other programs (Windows Update, browser) distort throughput: wait up to 5 min for a quiet host, and record the value either way. */
-async function quietHost(limit = 25) {
-  let busy;
-  for (let i = 0; i < 60; i++) { busy = await hostBusy(); if (busy < limit) break; if (i % 6 === 0) log(`host busy ${busy.toFixed(0)}%, waiting`); }
-  if (busy >= limit) log(`WARNING: host still ${busy.toFixed(0)}% busy`);
-  return +busy.toFixed(1);
 }
 
 async function load(run) {
@@ -72,6 +58,7 @@ async function load(run) {
     return [st, { requests: reqs, throughputRps: reqs / HOLD, p50: d.med, p95: d['p(95)'], p99: d['p(99)'], max: d.max,
       ...Object.fromEntries(OUTCOMES.map((o) => [o, g(o)])), errorRate: (reqs - ok) / reqs }];
   }));
+  await settle();
   const db = dbCheck();
   const ok200 = count(s, 'r_200_confirmed');
   const res = { scenario: 'load', variant, run, at: new Date().toISOString(), holdSeconds: HOLD, hostBusyBeforePct, stages, errorSamples: errors,

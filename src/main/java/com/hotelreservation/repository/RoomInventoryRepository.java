@@ -17,10 +17,11 @@ public interface RoomInventoryRepository extends JpaRepository<RoomInventory, Lo
     /**
      * Pessimistic row locks over the exact set of (room, date) inventory rows a
      * booking needs. Locking every target date in one query prevents two
-     * bookings from interleaving on overlapping ranges.
+     * bookings from interleaving on overlapping ranges. Locking in date order
+     * keeps overlapping ranges from deadlocking.
      */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select i from RoomInventory i where i.roomId = :roomId and i.stayDate in :dates")
+    @Query("select i from RoomInventory i where i.roomId = :roomId and i.stayDate in :dates order by i.stayDate")
     List<RoomInventory> lockForDates(@Param("roomId") Long roomId, @Param("dates") List<LocalDate> dates);
 
     @Query("select case when count(i) > 0 then true else false end " +

@@ -55,6 +55,23 @@ function roomRow(r) {
     </div>`;
 }
 
+const newKey = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+
+// The API answers as soon as the room is held; the gateway reports the payment later.
+async function waitForPayment(reservation, timeoutMs = 30000) {
+  const deadline = Date.now() + timeoutMs;
+  while (reservation.status === "PAYMENT_PENDING" && Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 1000));
+    try {
+      reservation = await api.getReservation(reservation.id);
+    } catch (err) {
+      if (err.status) throw err; // a dropped connection is worth another try, an API error is not
+    }
+  }
+  return reservation;
+}
+
 function openDrawer(hotel, room) {
   const scrim = document.getElementById("scrim");
   const drawer = document.getElementById("drawer");
@@ -117,6 +134,8 @@ function openDrawer(hotel, room) {
     })
   );
 
+  // One key per distinct booking: pressing the button again after a network error can't book twice.
+  let attempt = {};
   drawer.querySelector("#confirm").addEventListener("click", async function () {
     const btn = this;
     btn.disabled = true;
@@ -131,20 +150,30 @@ function openDrawer(hotel, room) {
         guests: Number(drawer.querySelector("#g").value),
         gateway,
       };
+      const body = JSON.stringify(payload);
+      if (attempt.body !== body) attempt = { body, key: newKey() };
+      const held = await api.book(payload, attempt.key);
+      lcs[0].className = "lc done";
       lcs[1].className = "lc active";
       btn.innerHTML = `Processing ${gateway[0] + gateway.slice(1).toLowerCase()}…`;
-      const res = await api.book(payload);
+      const res = await waitForPayment(held);
       if (res.status === "CONFIRMED") {
         lcs.forEach((l) => (l.className = "lc done"));
         btn.innerHTML = "Confirmed";
         toast("Booking confirmed", "success");
         setTimeout(() => navigate("/trips"), 900);
+      } else if (res.status === "PAYMENT_PENDING") {
+        toast("Payment is still processing, check My trips for the result", "info");
+        setTimeout(() => navigate("/trips"), 900);
       } else {
-        toast(`Reservation ${res.status.toLowerCase()}`, "info");
+        attempt = {}; // this booking is over, so trying again must create a new one
+        lcs.forEach((l) => (l.className = "lc pending"));
+        toast("Payment failed, the room was released", "error");
         btn.disabled = false;
         btn.innerHTML = "Try again";
       }
     } catch (err) {
+      lcs.forEach((l) => (l.className = "lc pending"));
       toast(err.message, "error");
       btn.disabled = false;
       btn.innerHTML = "Lock room & pay";

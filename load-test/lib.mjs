@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -72,9 +73,31 @@ export async function drainKafka() {
   }
   log('WARNING: Kafka lag not 0 after 60s');
 }
+/** Asynchronous payments settle shortly after the HTTP response: wait before judging the DB. */
+export async function settle() {
+  for (let i = 0; i < 30; i++) {
+    if (sql("SELECT count(*) FROM reservations WHERE status = 'PAYMENT_PENDING'") === '0') return;
+    await sleep(1000);
+  }
+  log('WARNING: some payments are still pending after 30s');
+}
 export async function reset() {
   await drainKafka();
   sqlFile('reset.sql');
   execFileSync('docker', ['exec', 'hre-loadtest-redis-1', 'redis-cli', 'FLUSHALL']);
   await sleep(2000);
+}
+
+/** Host CPU busy % over 5 s (all processes, not only Docker). */
+async function hostBusy() {
+  const snap = () => os.cpus().reduce((a, c) => { const t = Object.values(c.times).reduce((x, y) => x + y); return [a[0] + c.times.idle, a[1] + t]; }, [0, 0]);
+  const a = snap(); await sleep(5000); const b = snap();
+  return 100 * (1 - (b[0] - a[0]) / (b[1] - a[1]));
+}
+/** Other programs (Windows Update, browser) distort throughput: wait (by default up to 5 min) for a quiet host, and record the value either way. */
+export async function quietHost(limit = 25, maxChecks = 60) {
+  let busy;
+  for (let i = 0; i < maxChecks; i++) { busy = await hostBusy(); if (busy < limit) break; if (i % 6 === 0) log(`host busy ${busy.toFixed(0)}%, waiting`); }
+  if (busy >= limit) log(`WARNING: host still ${busy.toFixed(0)}% busy`);
+  return +busy.toFixed(1);
 }

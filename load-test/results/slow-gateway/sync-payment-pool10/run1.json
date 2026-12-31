@@ -3,86 +3,91 @@
   "variant": "sync-payment",
   "dbPool": 10,
   "gatewayDelayMs": 1000,
+  "hostBusyBeforePct": 12.7,
   "vus": 100,
   "run": 1,
-  "at": "2026-12-31T17:28:00.791Z",
-  "bookingsPerSecond": 9.633333333333333,
+  "at": "2026-12-31T18:12:52.541Z",
+  "bookingsPerSecond": 9.666666666666666,
   "latencyMs": {
-    "count": 472,
-    "med": 10171.281361000001,
-    "p(95)": 14286.625755349998,
-    "p(99)": 15815.802544690005,
-    "max": 19478.041395
+    "count": 480,
+    "med": 10124.3329875,
+    "p(95)": 13061.793449949999,
+    "p(99)": 14702.028674419998,
+    "max": 16136.179532
   },
-  "requests": 472,
-  "confirmed": 472,
+  "heldToPaidMs": {
+    "med": 3105.423,
+    "p95": 4829.813099999999
+  },
+  "requests": 480,
+  "confirmed": 480,
   "r_5xx": 0,
   "networkErrors": 0,
   "errorSamples": {},
   "poolSamples": [
     {
       "active": 10,
+      "waiting": 90,
+      "appCpu": 0.15757744388796144
+    },
+    {
+      "active": 10,
+      "waiting": 90,
+      "appCpu": 0.28599752168525405
+    },
+    {
+      "active": 10,
+      "waiting": 90,
+      "appCpu": 0.3015162813820532
+    },
+    {
+      "active": 10,
       "waiting": 89,
-      "appCpu": 0.23344491340416243
+      "appCpu": 0.36059479553903345
     },
     {
       "active": 10,
       "waiting": 90,
-      "appCpu": 0.3539910758552305
-    },
-    {
-      "active": 10,
-      "waiting": 89,
-      "appCpu": 0.3790462070669632
+      "appCpu": 0.16215545070772286
     },
     {
       "active": 10,
       "waiting": 90,
-      "appCpu": 0.26422155688622756
+      "appCpu": 0.11639549436795996
     },
     {
       "active": 10,
       "waiting": 90,
-      "appCpu": 0.2533626803619467
-    },
-    {
-      "active": 10,
-      "waiting": 91,
-      "appCpu": 0.16466466466466467
+      "appCpu": 0.10216256524981357
     },
     {
       "active": 10,
       "waiting": 90,
-      "appCpu": 0.10887896825396826
+      "appCpu": 0.10142038375280339
     },
     {
       "active": 10,
-      "waiting": 90,
-      "appCpu": 0.21407260069617107
+      "waiting": 47,
+      "appCpu": 0.059645620164711755
     },
     {
       "active": 10,
-      "waiting": 46,
-      "appCpu": 0.2588996763754045
-    },
-    {
-      "active": 8,
       "waiting": 0,
-      "appCpu": 0.12039800995024877
+      "appCpu": 0.056495769039323046
     }
   ],
   "db": {
     "reservationsByStatus": {
-      "CONFIRMED": 472
+      "CONFIRMED": 480
     },
     "doubleBookedRoomNights": 0,
-    "activeNights": 472,
-    "inventoryRows": 472,
-    "inventoryBooked": 472,
+    "activeNights": 480,
+    "inventoryRows": 480,
+    "inventoryBooked": 480,
     "bookedWithoutActiveReservation": 0,
     "activeNightsWithoutInventory": 0,
     "paymentsByStatus": {
-      "SUCCESS": 472
+      "SUCCESS": 480
     }
   }
 }

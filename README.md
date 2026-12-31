@@ -59,10 +59,20 @@ Transaction isolation is **READ_COMMITTED**, with strong locking scoped only to 
 ### Reservation lifecycle
 
 ```
-PENDING -> LOCK_ROOM -> PAYMENT_PENDING -> CONFIRMED -> CHECKED_IN -> CHECKED_OUT -> COMPLETED
-                              |
-                              +--(payment fails / expires)--> CANCELLED  (inventory auto-released)
+PAYMENT_PENDING --(paid)--> CONFIRMED --(customer cancels)--> CANCELLED + refund
+       |
+       +--(payment fails / window expires / customer cancels)--> CANCELLED  (inventory released)
 ```
+
+`POST /reservations` only holds the room and returns `PAYMENT_PENDING`; no lock or DB connection waits for the gateway. The outcome arrives on `POST /payments/webhook`:
+
+- **Forged or replayed**: rejected unless signed (HMAC-SHA256 over timestamp + body, 5-minute window)
+- **Delivered twice**: the event id is stored in the same transaction as the change, so repeats do nothing
+- **Racing with expiry or cancellation**: all three lock the reservation row first, so each sees the other's result
+- **Paid too late**: the payment becomes `REFUND_PENDING` and a job retries the refund until the gateway accepts it
+- **Customer submits twice**: the same `Idempotency-Key` returns the same reservation
+
+Gateways are simulated: they settle after a second and call the webhook over real HTTP. Set `PAYMENT_WEBHOOK_SECRET` (and `JWT_SECRET`) outside development, because anyone who knows the default can confirm bookings.
 
 A scheduler (`ReservationScheduler`) reclaims inventory from `PAYMENT_PENDING` reservations that blow past their payment window, and emits daily occupancy/revenue reports.
 
@@ -127,6 +137,7 @@ curl -X POST localhost:8080/api/v1/auth/login \
 # 2. Book a room (use the returned accessToken)
 curl -X POST localhost:8080/api/v1/reservations \
   -H 'Authorization: Bearer <TOKEN>' -H 'Content-Type: application/json' \
+  -H "Idempotency-Key: $(uuidgen)" \
   -d '{"roomId":1,"checkIn":"2026-08-01","checkOut":"2026-08-03","guests":2,"gateway":"STRIPE"}'
 ```
 
@@ -141,8 +152,8 @@ mvn test
 ```
 
 - **Unit**: `JwtServiceTest`, `PaymentGatewayFactoryTest`
-- **Integration**: `AbstractIntegrationTest` (Testcontainers Postgres)
-- **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one is confirmed, the rest are rejected as unavailable, and the database agrees
+- **Integration**: `PaymentFlowTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
+- **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one gets the room, the rest are rejected as unavailable, and the database agrees
 - **Load**: k6 script in [`docs/loadtest.k6.js`](docs/loadtest.k6.js)
 
 ---

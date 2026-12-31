@@ -9,13 +9,13 @@ import com.hotelreservation.dto.reservation.ReservationRequest;
 import com.hotelreservation.dto.reservation.ReservationResponse;
 import com.hotelreservation.event.EventPublisher;
 import com.hotelreservation.exception.RoomUnavailableException;
+import com.hotelreservation.payment.SimulatedWebhookSender;
 import com.hotelreservation.repository.PaymentRepository;
 import com.hotelreservation.repository.ReservationRepository;
 import com.hotelreservation.repository.RoomInventoryRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.mock.mockito.MockBean;
-import org.springframework.test.context.ActiveProfiles;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -32,13 +32,10 @@ import static org.assertj.core.api.Assertions.tuple;
 
 /**
  * CONCURRENCY TEST: fire N simultaneous booking requests at the SAME room for
- * the SAME dates. Exactly ONE must be CONFIRMED and every other must be rejected
+ * the SAME dates. Exactly ONE must get the room and every other must be rejected
  * as unavailable. This is the acceptance test for "no double booking".
- *
- * The "loadtest" profile makes STRIPE always succeed; the default mock declines
- * some payments at random, which would leave no winner.
+ * Payment outcomes are covered by PaymentFlowTest.
  */
-@ActiveProfiles("loadtest")
 class ReservationConcurrencyTest extends AbstractIntegrationTest {
 
     private static final int THREADS = 20;
@@ -50,6 +47,7 @@ class ReservationConcurrencyTest extends AbstractIntegrationTest {
     @Autowired RoomInventoryRepository inventoryRepository;
     @Autowired PaymentRepository paymentRepository;
     @MockBean EventPublisher eventPublisher;
+    @MockBean SimulatedWebhookSender webhookSender; // payments never settle here
 
     @Test
     void exactlyOneBookingSucceedsUnderContention() throws Exception {
@@ -66,7 +64,7 @@ class ReservationConcurrencyTest extends AbstractIntegrationTest {
             for (int i = 0; i < THREADS; i++) {
                 attempts.add(pool.submit(() -> {
                     startTogether.await(10, TimeUnit.SECONDS);
-                    return reservationService.book(request, CUSTOMER_ID);
+                    return reservationService.book(request, CUSTOMER_ID, null);
                 }));
             }
             for (Future<ReservationResponse> attempt : attempts) {
@@ -83,7 +81,7 @@ class ReservationConcurrencyTest extends AbstractIntegrationTest {
         // Losers must be turned away cleanly: any other exception is a bug, not a lost race.
         assertThat(rejections).allSatisfy(e -> assertThat(e).isInstanceOf(RoomUnavailableException.class));
         assertThat(winners).singleElement()
-                .satisfies(r -> assertThat(r.status()).isEqualTo(ReservationStatus.CONFIRMED));
+                .satisfies(r -> assertThat(r.status()).isEqualTo(ReservationStatus.PAYMENT_PENDING));
         assertThat(rejections).hasSize(THREADS - 1);
 
         // The database must agree with what callers were told.
@@ -91,7 +89,7 @@ class ReservationConcurrencyTest extends AbstractIntegrationTest {
         assertThat(reservationRepository.findByCustomerId(CUSTOMER_ID))
                 .filteredOn(r -> r.getRoomId().equals(ROOM_ID) && r.getCheckIn().equals(checkIn))
                 .extracting(Reservation::getId, Reservation::getStatus)
-                .containsExactly(tuple(winnerId, ReservationStatus.CONFIRMED));
+                .containsExactly(tuple(winnerId, ReservationStatus.PAYMENT_PENDING));
         assertThat(inventoryRepository.findByRoomIdAndStayDateBetween(ROOM_ID, checkIn, checkOut))
                 .hasSize(2)
                 .allSatisfy(night -> {
@@ -99,6 +97,6 @@ class ReservationConcurrencyTest extends AbstractIntegrationTest {
                     assertThat(night.getReservationId()).isEqualTo(winnerId);
                 });
         assertThat(paymentRepository.findByReservationId(winnerId)).get()
-                .satisfies(p -> assertThat(p.getStatus()).isEqualTo(PaymentStatus.SUCCESS));
+                .satisfies(p -> assertThat(p.getStatus()).isEqualTo(PaymentStatus.INITIATED));
     }
 }

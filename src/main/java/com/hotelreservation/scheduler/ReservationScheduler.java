@@ -1,17 +1,15 @@
 package com.hotelreservation.scheduler;
 
-import com.hotelreservation.domain.Reservation;
 import com.hotelreservation.domain.enums.ReservationStatus;
 import com.hotelreservation.repository.ReservationRepository;
+import com.hotelreservation.service.PaymentService;
 import com.hotelreservation.service.ReservationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.List;
 
 /**
  * Background jobs. Kept idempotent so overlapping runs (or multiple instances)
@@ -24,18 +22,23 @@ public class ReservationScheduler {
 
     private final ReservationRepository reservationRepository;
     private final ReservationService reservationService;
+    private final PaymentService paymentService;
 
     /** Release PAYMENT_PENDING reservations whose payment window elapsed. */
-    @Scheduled(fixedDelayString = "PT1M")
-    @Transactional
+    @Scheduled(initialDelayString = "${app.reservation.expiry-interval}", fixedDelayString = "${app.reservation.expiry-interval}")
     public void releaseExpiredReservations() {
-        List<Reservation> expired = reservationRepository
-                .findByStatusAndExpiresAtBefore(ReservationStatus.PAYMENT_PENDING, Instant.now());
-        for (Reservation r : expired) {
-            reservationService.releaseInventory(r);
-            r.setStatus(ReservationStatus.CANCELLED);
-            log.info("Released expired reservation {}", r.getId());
+        for (Long id : reservationRepository.findExpiredIds(Instant.now())) {
+            try {
+                if (reservationService.expire(id)) log.info("Released expired reservation {}", id);
+            } catch (RuntimeException e) {
+                log.error("Could not release expired reservation {}", id, e); // one failure must not block the rest
+            }
         }
+    }
+
+    @Scheduled(initialDelayString = "${app.payment.refund-interval}", fixedDelayString = "${app.payment.refund-interval}")
+    public void sendPendingRefunds() {
+        paymentService.processPendingRefunds();
     }
 
     /** Daily occupancy + revenue report (log stand-in for a real reporting sink). */

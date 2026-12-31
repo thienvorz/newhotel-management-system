@@ -1,38 +1,44 @@
 package com.hotelreservation.service;
 
 import com.hotelreservation.config.KafkaTopicsConfig;
-import com.hotelreservation.domain.Payment;
 import com.hotelreservation.domain.Reservation;
 import com.hotelreservation.domain.Room;
 import com.hotelreservation.domain.RoomInventory;
-import com.hotelreservation.domain.enums.PaymentStatus;
 import com.hotelreservation.domain.enums.ReservationStatus;
 import com.hotelreservation.dto.reservation.ReservationRequest;
 import com.hotelreservation.dto.reservation.ReservationResponse;
 import com.hotelreservation.event.EventPublisher;
 import com.hotelreservation.event.InventoryEvent;
 import com.hotelreservation.event.ReservationEvent;
+import com.hotelreservation.exception.BusinessException;
 import com.hotelreservation.exception.ResourceNotFoundException;
 import com.hotelreservation.exception.RoomUnavailableException;
 import com.hotelreservation.lock.DistributedLockService;
 import com.hotelreservation.mapper.ReservationMapper;
+import com.hotelreservation.payment.PaymentInitiator;
+import com.hotelreservation.payment.PaymentRequest;
 import com.hotelreservation.repository.ReservationRepository;
 import com.hotelreservation.repository.RoomInventoryRepository;
 import com.hotelreservation.repository.RoomRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.sql.SQLException;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * ==========================================================================
@@ -72,12 +78,13 @@ public class ReservationService {
     private final RoomRepository roomRepository;
     private final RoomInventoryRepository inventoryRepository;
     private final PaymentService paymentService;
+    private final PaymentInitiator paymentInitiator;
     private final DistributedLockService lockService;
     private final EventPublisher eventPublisher;
     private final ReservationMapper reservationMapper;
     /**
-     * book() calls its transactional steps on `this`, which bypasses the Spring proxy
-     * and silently ignores @Transactional, so those steps open transactions explicitly.
+     * book() calls its transactional step on `this`, which bypasses the Spring proxy
+     * and silently ignores @Transactional, so that step opens its transaction explicitly.
      */
     private final TransactionTemplate transactionTemplate;
 
@@ -89,31 +96,72 @@ public class ReservationService {
     private int maxRetry;
 
     /**
-     * Full booking flow: PENDING -> LOCK_ROOM -> PAYMENT_PENDING -> CONFIRMED.
-     * Layer 1 (Redis) wraps the transactional core; layers 2-4 live inside it.
+     * Holds the room and returns PAYMENT_PENDING; PaymentWebhookService confirms or cancels it
+     * when the gateway reports back. Layer 1 (Redis) wraps the transactional core; layers 2-4
+     * live inside it. No lock or DB connection is held while the gateway works.
      */
-    public ReservationResponse book(ReservationRequest req, Long customerId) {
+    public ReservationResponse book(ReservationRequest req, Long customerId, String idempotencyKey) {
         validateDates(req.checkIn(), req.checkOut());
+        validateKey(idempotencyKey);
+        Optional<ReservationResponse> earlier = findEarlierAttempt(req, customerId, idempotencyKey);
+        if (earlier.isPresent()) return earlier.get();
+
+        Reservation reservation;
+        try {
+            reservation = holdRoom(req, customerId, idempotencyKey);
+        } catch (RoomUnavailableException e) {
+            // The room may be taken by this very request, sent twice at the same moment.
+            return findEarlierAttempt(req, customerId, idempotencyKey).orElseThrow(() -> e);
+        }
+        paymentInitiator.start(req.gateway(), new PaymentRequest(reservation.getId(), reservation.getTotalAmount()));
+        return reservationMapper.toResponse(reservation);
+    }
+
+    private Reservation holdRoom(ReservationRequest req, Long customerId, String idempotencyKey) {
         String lockKey = DistributedLockService.roomLockKey(req.roomId());
         String token = lockService.tryLock(lockKey, Duration.ofSeconds(lockTtlSeconds));
         if (token == null) {
             throw new RoomUnavailableException("Room is being booked by another request, please retry");
         }
         try {
-            Reservation reservation = executeBookingWithRetry(req, customerId);
-            // Payment happens after inventory is safely held (PAYMENT_PENDING).
-            return transactionTemplate.execute(tx -> settlePayment(reservation, req));
+            return executeBookingWithRetry(req, customerId, idempotencyKey);
+        } catch (DataIntegrityViolationException e) {
+            if (!isUniqueViolation(e)) throw e;
+            throw new RoomUnavailableException("Room is being booked by another request, please retry");
         } finally {
             lockService.unlock(lockKey, token);
         }
     }
 
+    private Optional<ReservationResponse> findEarlierAttempt(ReservationRequest req, Long customerId, String key) {
+        if (key == null) return Optional.empty();
+        Optional<Reservation> earlier = reservationRepository.findByCustomerIdAndIdempotencyKey(customerId, key);
+        earlier.ifPresent(r -> {
+            boolean sameBooking = r.getRoomId().equals(req.roomId()) && r.getCheckIn().equals(req.checkIn())
+                    && r.getCheckOut().equals(req.checkOut()) && r.getGuests() == req.guests();
+            if (!sameBooking) {
+                throw new BusinessException("Idempotency-Key was already used for a different booking", HttpStatus.UNPROCESSABLE_ENTITY);
+            }
+        });
+        return earlier.map(reservationMapper::toResponse);
+    }
+
+    private void validateKey(String key) {
+        if (key != null && (key.isBlank() || key.length() > 64)) {
+            throw new BusinessException("Idempotency-Key must be 1 to 64 characters", HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    private boolean isUniqueViolation(DataIntegrityViolationException e) {
+        return e.getMostSpecificCause() instanceof SQLException sql && "23505".equals(sql.getSQLState());
+    }
+
     /** Optimistic-retry wrapper around the pessimistic-locked transactional core. */
-    private Reservation executeBookingWithRetry(ReservationRequest req, Long customerId) {
+    private Reservation executeBookingWithRetry(ReservationRequest req, Long customerId, String idempotencyKey) {
         int attempt = 0;
         while (true) {
             try {
-                return transactionTemplate.execute(tx -> reserveInventory(req, customerId));
+                return transactionTemplate.execute(tx -> reserveInventory(req, customerId, idempotencyKey));
             } catch (org.springframework.orm.ObjectOptimisticLockingFailureException e) {
                 if (++attempt >= maxRetry) {
                     throw new RoomUnavailableException("Could not secure room after " + maxRetry + " attempts");
@@ -129,7 +177,7 @@ public class ReservationService {
      * PAYMENT_PENDING with an expiry the scheduler will reclaim if unpaid.
      * Must run inside a transaction (see book()).
      */
-    private Reservation reserveInventory(ReservationRequest req, Long customerId) {
+    private Reservation reserveInventory(ReservationRequest req, Long customerId, String idempotencyKey) {
         Room room = roomRepository.findById(req.roomId())
                 .orElseThrow(() -> new ResourceNotFoundException("Room not found: " + req.roomId()));
 
@@ -156,12 +204,14 @@ public class ReservationService {
                 .guests(req.guests())
                 .totalAmount(total)
                 .status(ReservationStatus.PAYMENT_PENDING)
+                .idempotencyKey(idempotencyKey)
                 .expiresAt(Instant.now().plus(paymentWindowMinutes, ChronoUnit.MINUTES))
                 .build());
 
         // Layer 3/4: flipping booked=true bumps @Version; unique (room,date) is the backstop.
         rows.forEach(r -> { r.setBooked(true); r.setReservationId(reservation.getId()); });
         inventoryRepository.saveAll(rows);
+        paymentService.createPending(reservation, req.gateway());
 
         eventPublisher.publish(KafkaTopicsConfig.RESERVATION_CREATED, reservation.getId().toString(),
                 toEvent(reservation));
@@ -170,42 +220,53 @@ public class ReservationService {
         return reservation;
     }
 
-    /** Charge the gateway; CONFIRMED on success, auto-release + CANCELLED on failure.
-     *  Must run inside a transaction (see book()). */
-    private ReservationResponse settlePayment(Reservation reservation, ReservationRequest req) {
-        Payment payment = paymentService.charge(reservation.getId(), reservation.getTotalAmount(), req.gateway());
-        Reservation managed = reservationRepository.findById(reservation.getId()).orElseThrow();
-        if (payment.getStatus() == PaymentStatus.SUCCESS) {
-            managed.setStatus(ReservationStatus.CONFIRMED);
-            managed.setExpiresAt(null);
-            eventPublisher.publish(KafkaTopicsConfig.RESERVATION_CONFIRMED, managed.getId().toString(), toEvent(managed));
-        } else {
-            releaseInventory(managed);
-            managed.setStatus(ReservationStatus.CANCELLED);
-            eventPublisher.publish(KafkaTopicsConfig.RESERVATION_CANCELLED, managed.getId().toString(), toEvent(managed));
-        }
-        return reservationMapper.toResponse(managed);
+    /** Caller must hold the reservation's row lock. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void confirm(Reservation reservation) {
+        reservation.setStatus(ReservationStatus.CONFIRMED);
+        reservation.setExpiresAt(null);
+        eventPublisher.publish(KafkaTopicsConfig.RESERVATION_CONFIRMED, reservation.getId().toString(), toEvent(reservation));
+    }
+
+    /** Caller must hold the reservation's row lock. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancelAndRelease(Reservation reservation) {
+        releaseInventory(reservation);
+        reservation.setStatus(ReservationStatus.CANCELLED);
+        eventPublisher.publish(KafkaTopicsConfig.RESERVATION_CANCELLED, reservation.getId().toString(), toEvent(reservation));
     }
 
     @Transactional
     public ReservationResponse cancel(Long reservationId, Long customerId) {
-        Reservation reservation = reservationRepository.findById(reservationId)
+        Reservation reservation = reservationRepository.findByIdForUpdate(reservationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Reservation not found: " + reservationId));
         if (!reservation.getCustomerId().equals(customerId)) {
             throw new RoomUnavailableException("Not your reservation");
         }
-        if (reservation.getStatus() == ReservationStatus.CONFIRMED) {
-            paymentService.refund(reservationId);
+        switch (reservation.getStatus()) {
+            case PAYMENT_PENDING -> { } // if the payment still succeeds, its webhook triggers the refund
+            case CONFIRMED -> paymentService.requestRefund(reservationId);
+            default -> throw new BusinessException(
+                    "A " + reservation.getStatus() + " reservation can't be cancelled", HttpStatus.CONFLICT);
         }
-        releaseInventory(reservation);
-        reservation.setStatus(ReservationStatus.CANCELLED);
-        eventPublisher.publish(KafkaTopicsConfig.RESERVATION_CANCELLED, reservationId.toString(), toEvent(reservation));
+        cancelAndRelease(reservation);
         return reservationMapper.toResponse(reservation);
     }
 
-    /** Frees every inventory row held by a reservation (used on cancel/expiry). */
+    /** Cancels an unpaid reservation past its payment window; false if it was paid or cancelled meanwhile. */
     @Transactional
-    public void releaseInventory(Reservation reservation) {
+    public boolean expire(Long reservationId) {
+        Reservation reservation = reservationRepository.findByIdForUpdate(reservationId).orElseThrow();
+        if (reservation.getStatus() != ReservationStatus.PAYMENT_PENDING
+                || reservation.getExpiresAt().isAfter(Instant.now())) {
+            return false;
+        }
+        cancelAndRelease(reservation);
+        return true;
+    }
+
+    /** Frees every inventory row held by a reservation. */
+    private void releaseInventory(Reservation reservation) {
         List<LocalDate> dates = datesBetween(reservation.getCheckIn(), reservation.getCheckOut());
         List<RoomInventory> rows = inventoryRepository.lockForDates(reservation.getRoomId(), dates);
         rows.stream()
@@ -243,6 +304,14 @@ public class ReservationService {
 
     private ReservationEvent toEvent(Reservation r) {
         return new ReservationEvent(r.getId(), r.getCustomerId(), r.getHotelId(), r.getRoomId(), r.getStatus(), Instant.now());
+    }
+
+    @Transactional(readOnly = true)
+    public ReservationResponse get(Long reservationId, Long customerId) {
+        return reservationRepository.findById(reservationId)
+                .filter(r -> r.getCustomerId().equals(customerId))
+                .map(reservationMapper::toResponse)
+                .orElseThrow(() -> new ResourceNotFoundException("Reservation not found: " + reservationId));
     }
 
     @Transactional(readOnly = true)

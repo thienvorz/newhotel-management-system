@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -28,11 +29,13 @@ public class ReservationController {
     private final ReservationService reservationService;
     private final SecurityUtils securityUtils;
 
-    @Operation(summary = "Book a room (concurrency-safe)")
+    @Operation(summary = "Hold a room and start payment (concurrency-safe)",
+            description = "Returns PAYMENT_PENDING; poll GET /{id} for the outcome. Send the same Idempotency-Key when retrying.")
     @PostMapping
     @PreAuthorize("hasRole('CUSTOMER')")
-    public ResponseEntity<ReservationResponse> book(@Valid @RequestBody ReservationRequest req) {
-        return ResponseEntity.ok(reservationService.book(req, securityUtils.currentUserId()));
+    public ResponseEntity<ReservationResponse> book(@Valid @RequestBody ReservationRequest req,
+                                                    @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey) {
+        return ResponseEntity.ok(reservationService.book(req, securityUtils.currentUserId(), idempotencyKey));
     }
 
     @Operation(summary = "Cancel a reservation and release inventory")
@@ -40,6 +43,12 @@ public class ReservationController {
     @PreAuthorize("hasRole('CUSTOMER')")
     public ResponseEntity<ReservationResponse> cancel(@PathVariable Long id) {
         return ResponseEntity.ok(reservationService.cancel(id, securityUtils.currentUserId()));
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasRole('CUSTOMER')")
+    public ResponseEntity<ReservationResponse> get(@PathVariable Long id) {
+        return ResponseEntity.ok(reservationService.get(id, securityUtils.currentUserId()));
     }
 
     @GetMapping("/me")
