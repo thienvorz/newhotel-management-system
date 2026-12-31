@@ -23,8 +23,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -75,6 +75,11 @@ public class ReservationService {
     private final DistributedLockService lockService;
     private final EventPublisher eventPublisher;
     private final ReservationMapper reservationMapper;
+    /**
+     * book() calls its transactional steps on `this`, which bypasses the Spring proxy
+     * and silently ignores @Transactional, so those steps open transactions explicitly.
+     */
+    private final TransactionTemplate transactionTemplate;
 
     @Value("${app.reservation.lock-ttl-seconds}")
     private long lockTtlSeconds;
@@ -97,7 +102,7 @@ public class ReservationService {
         try {
             Reservation reservation = executeBookingWithRetry(req, customerId);
             // Payment happens after inventory is safely held (PAYMENT_PENDING).
-            return settlePayment(reservation, req);
+            return transactionTemplate.execute(tx -> settlePayment(reservation, req));
         } finally {
             lockService.unlock(lockKey, token);
         }
@@ -108,7 +113,7 @@ public class ReservationService {
         int attempt = 0;
         while (true) {
             try {
-                return reserveInventory(req, customerId);
+                return transactionTemplate.execute(tx -> reserveInventory(req, customerId));
             } catch (org.springframework.orm.ObjectOptimisticLockingFailureException e) {
                 if (++attempt >= maxRetry) {
                     throw new RoomUnavailableException("Could not secure room after " + maxRetry + " attempts");
@@ -122,9 +127,9 @@ public class ReservationService {
      * Transactional core. Pessimistically locks the target inventory rows,
      * verifies none are booked, flips them, and creates the reservation in
      * PAYMENT_PENDING with an expiry the scheduler will reclaim if unpaid.
+     * Must run inside a transaction (see book()).
      */
-    @Transactional(isolation = Isolation.READ_COMMITTED)
-    protected Reservation reserveInventory(ReservationRequest req, Long customerId) {
+    private Reservation reserveInventory(ReservationRequest req, Long customerId) {
         Room room = roomRepository.findById(req.roomId())
                 .orElseThrow(() -> new ResourceNotFoundException("Room not found: " + req.roomId()));
 
@@ -165,9 +170,9 @@ public class ReservationService {
         return reservation;
     }
 
-    /** Charge the gateway; CONFIRMED on success, auto-release + CANCELLED on failure. */
-    @Transactional
-    protected ReservationResponse settlePayment(Reservation reservation, ReservationRequest req) {
+    /** Charge the gateway; CONFIRMED on success, auto-release + CANCELLED on failure.
+     *  Must run inside a transaction (see book()). */
+    private ReservationResponse settlePayment(Reservation reservation, ReservationRequest req) {
         Payment payment = paymentService.charge(reservation.getId(), reservation.getTotalAmount(), req.gateway());
         Reservation managed = reservationRepository.findById(reservation.getId()).orElseThrow();
         if (payment.getStatus() == PaymentStatus.SUCCESS) {

@@ -1,0 +1,24 @@
+# CV bullets
+
+Measured on the `fix/booking-transaction` branch. Merge it before using these: on `main`, every booking fails.
+
+- Diagnosed and fixed a Spring transaction self-invocation bug that made every booking fail; verified with 500 simultaneous requests for one room: exactly 1 confirmed, 499 rejected with HTTP 409, no 5xx errors and no double bookings in all 6 runs.
+- Load-tested the booking API with k6 at 50–200 virtual users, sustaining a median 214 bookings/s at 200 users (p95 1.7 s, 0% errors) on a single instance on a 4-core laptop with a mocked payment gateway.
+- Measured the Redis lock's contribution by disabling it: PostgreSQL alone still prevented double bookings, while the lock eliminated 2–9 HTTP 500s per 500-request burst on dates with no inventory rows yet.
+
+Alternative for the third bullet:
+
+- Verified that the expiry scheduler released all 100 room-nights held by 50 unpaid bookings in each of 3 runs, a median 30 s and at most 61 s after expiry, without affecting paid bookings.
+
+## Sources
+
+| Number | File |
+|---|---|
+| Every booking fails on `main` (0 of 500, 6 runs) | [contention-existing](results/main/contention-existing/), [contention-missing](results/main/contention-missing/) |
+| 1 confirmed / 499 rejected / no 5xx / no double bookings, 6 runs | [contention-existing](results/fix/contention-existing/), [contention-missing](results/fix/contention-missing/) |
+| 214 bookings/s, p95 1.7 s, 0% errors | [run1](results/fix/load/run1.json), [run2](results/fix/load/run2.json), [run3](results/fix/load/run3.json): `stages.vus_200` |
+| Lock disabled: no double bookings; 9, 7 and 2 HTTP 500s | [contention-missing](results/nolock/contention-missing/), [contention-existing](results/nolock/contention-existing/) |
+| 100 room-nights, median 30 s, at most 61 s | [run1](results/fix/expiry/run1.json), [run2](results/fix/expiry/run2.json), [run3](results/fix/expiry/run3.json) |
+| 4-core laptop, single instance | [environment.json](results/environment.json) |
+
+Medians for all scenarios: [SUMMARY.md](results/SUMMARY.md).

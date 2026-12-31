@@ -142,7 +142,7 @@ mvn test
 
 - **Unit**: `JwtServiceTest`, `PaymentGatewayFactoryTest`
 - **Integration**: `AbstractIntegrationTest` (Testcontainers Postgres)
-- **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts at most one wins
+- **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one is confirmed, the rest are rejected as unavailable, and the database agrees
 - **Load**: k6 script in [`docs/loadtest.k6.js`](docs/loadtest.k6.js)
 
 ---

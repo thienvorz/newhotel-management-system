@@ -1,0 +1,141 @@
+{
+  "scenario": "load",
+  "variant": "nolock",
+  "run": 1,
+  "at": "2026-12-29T15:11:31.470Z",
+  "holdSeconds": 60,
+  "hostBusyBeforePct": 11,
+  "stages": {
+    "vus_50": {
+      "requests": 10257,
+      "throughputRps": 170.95,
+      "p50": 261.029841,
+      "p95": 596.6090795999999,
+      "p99": 820.76288388,
+      "max": 1499.657656,
+      "r_200_confirmed": 10257,
+      "r_200_not_confirmed": 0,
+      "r_409_redis_lock": 0,
+      "r_409_already_booked": 0,
+      "r_409_other": 0,
+      "r_4xx_other": 0,
+      "r_5xx": 0,
+      "r_network_error": 0,
+      "errorRate": 0
+    },
+    "vus_100": {
+      "requests": 12144,
+      "throughputRps": 202.4,
+      "p50": 437.94782050000003,
+      "p95": 1051.34901285,
+      "p99": 1414.4336832,
+      "max": 2214.400865,
+      "r_200_confirmed": 12144,
+      "r_200_not_confirmed": 0,
+      "r_409_redis_lock": 0,
+      "r_409_already_booked": 0,
+      "r_409_other": 0,
+      "r_4xx_other": 0,
+      "r_5xx": 0,
+      "r_network_error": 0,
+      "errorRate": 0
+    },
+    "vus_200": {
+      "requests": 13987,
+      "throughputRps": 233.11666666666667,
+      "p50": 761.718907,
+      "p95": 1809.6559606999995,
+      "p99": 2444.044759839999,
+      "max": 4036.511072,
+      "r_200_confirmed": 13987,
+      "r_200_not_confirmed": 0,
+      "r_409_redis_lock": 0,
+      "r_409_already_booked": 0,
+      "r_409_other": 0,
+      "r_4xx_other": 0,
+      "r_5xx": 0,
+      "r_network_error": 0,
+      "errorRate": 0
+    }
+  },
+  "errorSamples": {},
+  "http200Confirmed": 36388,
+  "dbMatchesHttp": true,
+  "db": {
+    "reservationsByStatus": {
+      "CONFIRMED": 36388
+    },
+    "doubleBookedRoomNights": 0,
+    "activeNights": 36388,
+    "inventoryRows": 36388,
+    "inventoryBooked": 36388,
+    "bookedWithoutActiveReservation": 0,
+    "activeNightsWithoutInventory": 0,
+    "paymentsByStatus": {
+      "SUCCESS": 36388
+    }
+  },
+  "bookingsPerSecondBy10s": [
+    198,
+    173.1,
+    152.7,
+    154.5,
+    174.6,
+    170.8,
+    101,
+    189.1,
+    196.4,
+    189.3,
+    202,
+    221.3,
+    119.7,
+    239.6,
+    232.5,
+    228.7,
+    219.7,
+    228.8,
+    232.5,
+    14.5
+  ],
+  "dockerStats": [
+    {
+      "stage": "vus_50",
+      "containers": [
+        "sleepy_kare cpu=27.53% mem=121.4MiB / 6.719GiB",
+        "hre-loadtest-app-1 cpu=287.38% mem=695.3MiB / 6.719GiB",
+        "hre-loadtest-kafka-1 cpu=68.40% mem=805.2MiB / 6.719GiB",
+        "hre-loadtest-postgres-1 cpu=204.92% mem=91.79MiB / 6.719GiB",
+        "hre-loadtest-zookeeper-1 cpu=0.39% mem=137.8MiB / 6.719GiB",
+        "hre-loadtest-redis-1 cpu=4.88% mem=9.219MiB / 6.719GiB",
+        "blog-db-1 cpu=0.01% mem=43.22MiB / 6.719GiB",
+        "cron cpu=0.00% mem=2.129MiB / 6.719GiB"
+      ]
+    },
+    {
+      "stage": "vus_100",
+      "containers": [
+        "sleepy_kare cpu=39.21% mem=136.1MiB / 6.719GiB",
+        "hre-loadtest-app-1 cpu=334.15% mem=735.9MiB / 6.719GiB",
+        "hre-loadtest-kafka-1 cpu=59.86% mem=818.9MiB / 6.719GiB",
+        "hre-loadtest-postgres-1 cpu=144.25% mem=91.97MiB / 6.719GiB",
+        "hre-loadtest-zookeeper-1 cpu=0.22% mem=137.8MiB / 6.719GiB",
+        "hre-loadtest-redis-1 cpu=4.30% mem=9.223MiB / 6.719GiB",
+        "blog-db-1 cpu=0.02% mem=43.27MiB / 6.719GiB",
+        "cron cpu=0.00% mem=2.129MiB / 6.719GiB"
+      ]
+    },
+    {
+      "stage": "vus_200",
+      "containers": [
+        "sleepy_kare cpu=53.47% mem=148.6MiB / 6.719GiB",
+        "hre-loadtest-app-1 cpu=273.58% mem=782.9MiB / 6.719GiB",
+        "hre-loadtest-kafka-1 cpu=62.80% mem=834.6MiB / 6.719GiB",
+        "hre-loadtest-postgres-1 cpu=139.39% mem=92.69MiB / 6.719GiB",
+        "hre-loadtest-zookeeper-1 cpu=0.35% mem=137.8MiB / 6.719GiB",
+        "hre-loadtest-redis-1 cpu=2.98% mem=9.223MiB / 6.719GiB",
+        "blog-db-1 cpu=0.00% mem=43.22MiB / 6.719GiB",
+        "cron cpu=0.00% mem=2.145MiB / 6.719GiB"
+      ]
+    }
+  ]
+}

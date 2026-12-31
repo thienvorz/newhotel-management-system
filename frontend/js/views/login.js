@@ -25,13 +25,6 @@ export async function loginView(app) {
           <label>Full name<input name="fullName" required /></label>
           <label>Email<input type="email" name="email" required /></label>
           <label>Password<input type="password" name="password" minlength="8" required /></label>
-          <label>Role
-            <select name="role">
-              <option value="CUSTOMER">Customer</option>
-              <option value="HOTEL_MANAGER">Hotel manager</option>
-              <option value="ADMIN">Admin</option>
-            </select>
-          </label>
           <button class="btn-primary lg" type="submit">Create account</button>
         </form>
       </div>

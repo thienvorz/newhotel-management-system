@@ -1,0 +1,52 @@
+{
+  "scenario": "expiry",
+  "variant": "fix",
+  "run": 2,
+  "at": "2026-12-29T14:53:28.332Z",
+  "expected": {
+    "unpaid": 50,
+    "releasedRows": 100,
+    "paid": 20,
+    "paidRows": 40
+  },
+  "httpStatuses": {
+    "paid": {
+      "200": 20
+    },
+    "unpaid": {
+      "500": 50
+    }
+  },
+  "created": {
+    "unpaidCreated": 50,
+    "windowSeconds": 59.99979768
+  },
+  "stillPendingAtEnd": 0,
+  "cancelledUnpaid": 50,
+  "releasedInventoryRows": 100,
+  "stillBookedUnpaidRows": 0,
+  "paidStillConfirmed": 20,
+  "paidRowsStillBooked": 40,
+  "releaseDelaySeconds": {
+    "min": 1.455432,
+    "median": 30.708531,
+    "p95": 57.3354468,
+    "max": 60.263467
+  },
+  "rebookReleasedRoomHttpStatus": 200,
+  "db": {
+    "reservationsByStatus": {
+      "CANCELLED": 50,
+      "CONFIRMED": 20
+    },
+    "doubleBookedRoomNights": 0,
+    "activeNights": 40,
+    "inventoryRows": 140,
+    "inventoryBooked": 40,
+    "bookedWithoutActiveReservation": 0,
+    "activeNightsWithoutInventory": 0,
+    "paymentsByStatus": {
+      "SUCCESS": 20
+    }
+  }
+}

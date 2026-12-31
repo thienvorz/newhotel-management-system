@@ -1,0 +1,47 @@
+{
+  "scenario": "contention",
+  "inventory": "missing",
+  "variant": "nolock",
+  "run": 2,
+  "at": "2026-12-29T14:35:14.532Z",
+  "requests": 500,
+  "r_200_confirmed": 1,
+  "r_200_not_confirmed": 0,
+  "r_409_redis_lock": 0,
+  "r_409_already_booked": 493,
+  "r_409_other": 0,
+  "r_4xx_other": 0,
+  "r_5xx": 6,
+  "r_network_error": 0,
+  "startLatenessMs": {
+    "p(99)": 324.01,
+    "max": 360,
+    "min": 0,
+    "med": 30,
+    "p(95)": 264.0999999999999
+  },
+  "latencyMs": {
+    "p(95)": 3718.8100483999997,
+    "p(99)": 3779.9052844899998,
+    "max": 3838.297094,
+    "min": 216.614079,
+    "med": 2523.0449465
+  },
+  "errorSamples": {
+    "N could not execute statement [ERROR: duplicate key value violates unique constraint \\": 6
+  },
+  "db": {
+    "reservationsByStatus": {
+      "CONFIRMED": 1
+    },
+    "doubleBookedRoomNights": 0,
+    "activeNights": 1,
+    "inventoryRows": 1,
+    "inventoryBooked": 1,
+    "bookedWithoutActiveReservation": 0,
+    "activeNightsWithoutInventory": 0,
+    "paymentsByStatus": {
+      "SUCCESS": 1
+    }
+  }
+}

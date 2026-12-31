@@ -2,6 +2,7 @@ package com.hotelreservation.service;
 
 import com.hotelreservation.domain.RefreshToken;
 import com.hotelreservation.domain.User;
+import com.hotelreservation.domain.enums.Role;
 import com.hotelreservation.dto.auth.AuthResponse;
 import com.hotelreservation.dto.auth.LoginRequest;
 import com.hotelreservation.dto.auth.RefreshRequest;
@@ -47,7 +48,7 @@ public class AuthService {
                 .email(req.email())
                 .password(passwordEncoder.encode(req.password()))
                 .fullName(req.fullName())
-                .role(req.role())
+                .role(Role.CUSTOMER)
                 .enabled(true)
                 .build();
         userRepository.save(user);
