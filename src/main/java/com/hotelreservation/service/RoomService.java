@@ -13,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -41,7 +42,10 @@ public class RoomService {
     }
 
     @Transactional(readOnly = true)
-    public List<RoomResponse> listByHotel(Long hotelId) {
-        return roomRepository.findByHotelId(hotelId).stream().map(roomMapper::toResponse).toList();
+    public List<RoomResponse> listByHotel(Long hotelId, LocalDate checkIn, LocalDate checkOut) {
+        SearchService.validateStay(checkIn, checkOut);
+        List<Room> rooms = checkIn == null ? roomRepository.findByHotelId(hotelId)
+                : roomRepository.findAvailable(hotelId, checkIn, checkOut);
+        return rooms.stream().map(roomMapper::toResponse).toList();
     }
 }

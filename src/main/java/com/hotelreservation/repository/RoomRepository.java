@@ -7,12 +7,20 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 public interface RoomRepository extends JpaRepository<Room, Long> {
 
     List<Room> findByHotelId(Long hotelId);
+
+    /** Rooms free on every night of [checkIn, checkOut). */
+    @Query("""
+            select r from Room r where r.hotel.id = :hotelId and r.status = 'AVAILABLE'
+            and not exists (select 1 from RoomInventory i where i.roomId = r.id and i.booked = true
+                            and i.stayDate >= :checkIn and i.stayDate < :checkOut)""")
+    List<Room> findAvailable(@Param("hotelId") Long hotelId, @Param("checkIn") LocalDate checkIn, @Param("checkOut") LocalDate checkOut);
 
     long countByHotelId(Long hotelId);
 

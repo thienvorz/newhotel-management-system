@@ -79,6 +79,21 @@ A scheduler (`ReservationScheduler`) reclaims inventory from `PAYMENT_PENDING` r
 
 ---
 
+## Availability search and caching
+
+`POST /hotels/search` returns only hotels with a room free on every night of the stay, with the lowest price and room count. One SQL query finds and pages the hotels, two more load images and amenities, however many hotels are on the page.
+
+Results are cached in Redis by `StampedeSafeCache`:
+
+- **Fresh (under 20 s)**: served from Redis
+- **Stale (20-60 s)**: served at once while a single request reloads it in the background
+- **Missing**: a single request runs the query and the others wait for its result, across all instances
+- **Redis down**: requests go straight to the database
+
+A search may therefore show a room that was just taken. That is a deliberate trade-off: booking never reads the cache and always checks the inventory rows.
+
+---
+
 ## Kafka events
 
 | Event | Topic | Consumed by |
@@ -153,7 +168,7 @@ mvn test
 ```
 
 - **Unit**: `JwtServiceTest`, `PaymentGatewayFactoryTest`
-- **Integration**: `PaymentFlowTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
+- **Integration**: `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
 - **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one gets the room, the rest are rejected as unavailable, and the database agrees
 - **Load**: k6 script in [`docs/loadtest.k6.js`](docs/loadtest.k6.js)
 
