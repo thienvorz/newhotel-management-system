@@ -1,0 +1,88 @@
+{
+  "scenario": "slow-gateway",
+  "variant": "sync-payment",
+  "dbPool": 10,
+  "gatewayDelayMs": 1000,
+  "vus": 100,
+  "run": 2,
+  "at": "2026-12-31T17:28:58.651Z",
+  "bookingsPerSecond": 9.333333333333334,
+  "latencyMs": {
+    "p(95)": 15707.51419399999,
+    "p(99)": 18502.40479136,
+    "max": 21120.571353,
+    "count": 465,
+    "med": 10087.551392
+  },
+  "requests": 465,
+  "confirmed": 465,
+  "r_5xx": 0,
+  "networkErrors": 0,
+  "errorSamples": {},
+  "poolSamples": [
+    {
+      "active": 10,
+      "waiting": 90,
+      "appCpu": 0.13118474807081254
+    },
+    {
+      "active": 10,
+      "waiting": 90,
+      "appCpu": 0.1493933265925177
+    },
+    {
+      "active": 10,
+      "waiting": 90,
+      "appCpu": 0.14490205926670013
+    },
+    {
+      "active": 10,
+      "waiting": 90,
+      "appCpu": 0.1738585047666834
+    },
+    {
+      "active": 10,
+      "waiting": 89,
+      "appCpu": 0.24357754519505234
+    },
+    {
+      "active": 10,
+      "waiting": 90,
+      "appCpu": 0.22926326635754765
+    },
+    {
+      "active": 10,
+      "waiting": 91,
+      "appCpu": 0.14812942366026288
+    },
+    {
+      "active": 10,
+      "waiting": 90,
+      "appCpu": 0.1879449454200285
+    },
+    {
+      "active": 10,
+      "waiting": 44,
+      "appCpu": 0.08284920434453144
+    },
+    {
+      "active": 4,
+      "waiting": 0,
+      "appCpu": 0.06709902718882514
+    }
+  ],
+  "db": {
+    "reservationsByStatus": {
+      "CONFIRMED": 465
+    },
+    "doubleBookedRoomNights": 0,
+    "activeNights": 465,
+    "inventoryRows": 465,
+    "inventoryBooked": 465,
+    "bookedWithoutActiveReservation": 0,
+    "activeNightsWithoutInventory": 0,
+    "paymentsByStatus": {
+      "SUCCESS": 465
+    }
+  }
+}

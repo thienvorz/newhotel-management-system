@@ -22,7 +22,7 @@ export function isoDate(offsetDays) {
 
 export function book(token, roomId, checkIn, checkOut, tags) {
   const res = http.post(`${BASE}/api/v1/reservations`,
-    JSON.stringify({ roomId, checkIn, checkOut, guests: 2, gateway: 'STRIPE' }),
+    JSON.stringify({ roomId, checkIn, checkOut, guests: 2, gateway: __ENV.GATEWAY || 'STRIPE' }),
     { headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, timeout: '60s', tags });
   const body = res.body || '';
   if (res.status === 200) (body.includes('"CONFIRMED"') ? counters.ok : counters.okOther).add(1);
