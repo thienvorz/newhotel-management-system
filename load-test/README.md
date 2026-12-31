@@ -14,7 +14,7 @@ Kết quả đầy đủ: [results/SUMMARY.md](results/SUMMARY.md) · Cấu hìn
 
 ## Bug phát hiện
 
-1. **`main` không đặt được phòng.** `book()` gọi `reserveInventory()` và `settlePayment()` trong cùng class, bỏ qua proxy của Spring nên `@Transactional` không có tác dụng. Truy vấn `FOR UPDATE` ném `Query requires transaction be in progress`. Đã sửa trên nhánh `fix/booking-transaction` bằng `TransactionTemplate`. Test JUnit có sẵn không bắt được vì chỉ yêu cầu số thành công ≤ 1.
+1. **`main` không đặt được phòng.** `book()` gọi `reserveInventory()` và `settlePayment()` trong cùng class, bỏ qua proxy của Spring nên `@Transactional` không có tác dụng. Truy vấn `FOR UPDATE` ném `Query requires transaction be in progress`. Đã sửa trên nhánh `fix/booking-transaction` bằng `TransactionTemplate`. Test JUnit lúc đó không bắt được vì chỉ yêu cầu số thành công ≤ 1; sau khi đo đã sửa thành đúng 1.
 2. **Vi phạm unique constraint trả 500 thay vì 409.** Chỉ thấy khi tắt Redis lock. Chưa sửa.
 3. **Tài khoản seed không đăng nhập được** bằng `password123` như README gốc ghi, và sai mật khẩu trả 500 thay vì 401. Đã sửa sau khi đo.
 4. **Ai cũng đăng ký được quyền ADMIN**, vì `/auth/register` nhận `role` từ client. Đã sửa sau khi đo: đăng ký luôn tạo `CUSTOMER`.

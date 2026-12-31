@@ -3,32 +3,42 @@ package com.hotelreservation;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.lifecycle.Startables;
 
 /**
  * Base class spinning up real Postgres + Redis via Testcontainers so integration
  * tests exercise the actual persistence and locking stack, not H2 stand-ins.
+ *
+ * The containers start once and are shared by every test class (Testcontainers removes
+ * them when the JVM exits). Stopping them per class would break the application
+ * contexts Spring caches between classes. Tests therefore share one database.
  */
-@Testcontainers
 @SpringBootTest
 public abstract class AbstractIntegrationTest {
 
-    @Container
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
+    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:16-alpine")
             .withDatabaseName("hotel_reservation")
             .withUsername("hotel")
             .withPassword("hotel_pass");
+
+    static final GenericContainer<?> redis = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
+
+    static {
+        Startables.deepStart(postgres, redis).join();
+    }
 
     @DynamicPropertySource
     static void props(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", postgres::getJdbcUrl);
         registry.add("spring.datasource.username", postgres::getUsername);
         registry.add("spring.datasource.password", postgres::getPassword);
+        registry.add("spring.data.redis.host", redis::getHost);
+        registry.add("spring.data.redis.port", () -> redis.getMappedPort(6379));
         // No broker here: don't spend minutes of context startup and shutdown waiting for one.
+        // Tests that publish events must mock EventPublisher.
         registry.add("spring.kafka.listener.auto-startup", () -> false);
         registry.add("spring.kafka.admin.auto-create", () -> false);
-        // Kafka + Redis are typically added as further containers; omitted here for brevity.
     }
 }
