@@ -1,0 +1,25 @@
+{
+  "scenario": "search",
+  "variant": "reconcile",
+  "cache": "off",
+  "run": 1,
+  "at": "2026-12-31T18:54:56.924Z",
+  "hostBusyBeforePct": 22.4,
+  "inventoryRows": 1007652,
+  "searchesPerSecond": 73.63333333333334,
+  "latencyMs": {
+    "p(95)": 1001.1832333999998,
+    "p(99)": 1343.7995256000004,
+    "max": 2521.710422,
+    "count": 2209,
+    "med": 664.16941
+  },
+  "failedPct": 0,
+  "cacheResults": {},
+  "stampede": {
+    "requests": 200,
+    "medianMs": 2460.532999999996,
+    "slowestMs": 3742.0847999999824,
+    "cacheResults": {}
+  }
+}

@@ -1,12 +1,13 @@
 package com.hotelreservation.controller;
 
 import com.hotelreservation.dto.PageResponse;
-import com.hotelreservation.dto.hotel.HotelResponse;
 import com.hotelreservation.dto.search.HotelSearchRequest;
+import com.hotelreservation.dto.search.HotelSearchResult;
 import com.hotelreservation.service.SearchService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -23,9 +24,9 @@ public class SearchController {
     private final SearchService searchService;
 
     @PostMapping("/search")
-    public ResponseEntity<PageResponse<HotelResponse>> search(
+    public ResponseEntity<PageResponse<HotelSearchResult>> search(
             @RequestBody HotelSearchRequest req,
-            @PageableDefault(size = 20, sort = "starRating") Pageable pageable) {
+            @PageableDefault(size = 20, sort = "starRating", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(searchService.search(req, pageable));
     }
 }

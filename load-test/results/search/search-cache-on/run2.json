@@ -1,0 +1,35 @@
+{
+  "scenario": "search",
+  "variant": "search",
+  "cache": "on",
+  "run": 2,
+  "at": "2026-12-31T19:01:13.320Z",
+  "hostBusyBeforePct": 22.9,
+  "inventoryRows": 1007652,
+  "searchesPerSecond": 418.6,
+  "latencyMs": {
+    "max": 1916.284094,
+    "count": 12558,
+    "med": 65.9755605,
+    "p(95)": 410.2557646999998,
+    "p(99)": 666.3412302500008
+  },
+  "failedPct": 0,
+  "cacheResults": {
+    "hit": 9733,
+    "miss": 2104,
+    "stale": 632,
+    "waited": 89
+  },
+  "stampede": {
+    "requests": 200,
+    "medianMs": 608.5954999999958,
+    "slowestMs": 730.1410999999789,
+    "cacheResults": {
+      "hit": 91,
+      "miss": 1,
+      "stale": 0,
+      "waited": 108
+    }
+  }
+}

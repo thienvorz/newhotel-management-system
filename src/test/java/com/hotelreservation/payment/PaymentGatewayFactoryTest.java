@@ -28,6 +28,6 @@ class PaymentGatewayFactoryTest {
     }
 
     private static PaymentGatewayStrategy gateway(PaymentGateway gateway) {
-        return new SimulatedGateway(gateway, 100, Duration.ZERO, null);
+        return new SimulatedGateway(gateway, 100, Duration.ZERO, null, null);
     }
 }

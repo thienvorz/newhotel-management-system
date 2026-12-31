@@ -2,7 +2,7 @@ spring:
   task:
     scheduling:
       pool:
-        size: 2                                # a slow refund call must not delay expiry
+        size: 3                                # slow gateway calls in one job must not delay the others
   application:
     name: hotel-reservation-engine
   datasource:
@@ -53,7 +53,14 @@ app:
     webhook-secret: ${PAYMENT_WEBHOOK_SECRET:dev-only-webhook-secret}  # anyone who knows it can confirm bookings
     webhook-url: http://localhost:${server.port:8080}/api/v1/payments/webhook  # where simulated gateways report
     simulated-delay: PT1S                      # how long a simulated gateway takes to settle
+    simulated-webhook-loss-percent: 0          # drop some webhooks to exercise reconciliation
     refund-interval: PT10S                     # how often pending refunds are sent
+    reconcile-after: PT2M                      # how long to wait for a webhook before asking the gateway
+    reconcile-interval: PT1M                   # how often to look for payments due for a check
+  search:
+    cache-enabled: true
+    fresh-for: PT20S                           # after this, results are served while one request reloads them
+    keep-for: PT1M                             # results older than this are never served
   ratelimit:
     capacity: 100
     refill-per-minute: 100

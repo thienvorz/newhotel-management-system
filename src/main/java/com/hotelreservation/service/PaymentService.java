@@ -9,10 +9,12 @@ import com.hotelreservation.payment.PaymentResult;
 import com.hotelreservation.repository.PaymentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 
 @Slf4j
@@ -23,6 +25,9 @@ public class PaymentService {
     private final PaymentGatewayFactory gatewayFactory;
     private final PaymentRepository paymentRepository;
 
+    @Value("${app.payment.reconcile-after}")
+    private Duration reconcileAfter;
+
     @Transactional(propagation = Propagation.MANDATORY)
     public void createPending(Reservation reservation, PaymentGateway gateway) {
         paymentRepository.save(Payment.builder()
@@ -30,6 +35,7 @@ public class PaymentService {
                 .gateway(gateway)
                 .amount(reservation.getTotalAmount())
                 .status(PaymentStatus.INITIATED)
+                .nextCheckAt(Instant.now().plus(reconcileAfter))
                 .build());
     }
 

@@ -13,6 +13,7 @@ export async function searchView(app) {
         <label class="field"><span>Where</span><input name="city" value="Bengaluru" placeholder="City" /></label>
         <label class="field"><span>Check in</span><input name="checkIn" type="date" /></label>
         <label class="field"><span>Check out</span><input name="checkOut" type="date" /></label>
+        <label class="field"><span>Guests</span><input name="guests" type="number" min="1" max="10" placeholder="Any" /></label>
         <label class="field"><span>Min rating</span>
           <select name="starRating"><option value="">Any</option><option>3</option><option>4</option><option>5</option></select>
         </label>
@@ -38,8 +39,15 @@ async function runSearch(form) {
     city: raw.city || null,
     checkIn: raw.checkIn || null,
     checkOut: raw.checkOut || null,
+    guests: raw.guests ? Number(raw.guests) : null,
     starRating: raw.starRating ? Number(raw.starRating) : null,
   };
+  // The hotel page lists rooms for the same dates.
+  if (criteria.checkIn && criteria.checkOut) {
+    sessionStorage.setItem("stay", JSON.stringify({ checkIn: criteria.checkIn, checkOut: criteria.checkOut }));
+  } else {
+    sessionStorage.removeItem("stay");
+  }
   const stays = document.getElementById("stays");
   const count = document.getElementById("count");
   stays.innerHTML = skeletons(3);
@@ -74,6 +82,7 @@ function card(h) {
         </div>
         <p class="stay-desc">${h.description || ""}</p>
         <div class="stay-foot">
+          <span>from <strong>${inr(h.fromPrice)}</strong>/night · ${h.availableRooms} ${h.availableRooms === 1 ? "room" : "rooms"}</span>
           <span class="view-link">View rooms <i data-lucide="arrow-right"></i></span>
         </div>
       </div>

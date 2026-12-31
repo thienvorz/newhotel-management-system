@@ -5,7 +5,8 @@ import { navigate } from "../router.js";
 import { GATEWAYS } from "../config.js";
 
 export async function hotelView(app, { id }) {
-  const [hotel, rooms] = await Promise.all([api.getHotel(id), api.listRooms(id)]);
+  const stay = JSON.parse(sessionStorage.getItem("stay") || "null");
+  const [hotel, rooms] = await Promise.all([api.getHotel(id), api.listRooms(id, stay)]);
 
   app.innerHTML = `
     <div class="hotel-hero" style="background:${gradientFor(hotel.id)}">
@@ -17,9 +18,9 @@ export async function hotelView(app, { id }) {
     </div>
     <section class="hotel-body">
       <p class="hotel-desc">${hotel.description || ""}</p>
-      <h3 class="section-title">Rooms</h3>
+      <h3 class="section-title">${stay ? `Rooms free ${stay.checkIn} → ${stay.checkOut}` : "Rooms"}</h3>
       <div class="room-list" id="rooms">
-        ${rooms.map(roomRow).join("") || '<div class="empty"><h3>No rooms listed yet</h3></div>'}
+        ${rooms.map(roomRow).join("") || `<div class="empty"><h3>${stay ? "No rooms free on these dates" : "No rooms listed yet"}</h3></div>`}
       </div>
     </section>
 
@@ -35,7 +36,7 @@ export async function hotelView(app, { id }) {
         navigate("/login");
         return;
       }
-      openDrawer(hotel, rooms.find((r) => String(r.id) === btn.dataset.book));
+      openDrawer(hotel, rooms.find((r) => String(r.id) === btn.dataset.book), stay);
     })
   );
 }
@@ -72,13 +73,13 @@ async function waitForPayment(reservation, timeoutMs = 30000) {
   return reservation;
 }
 
-function openDrawer(hotel, room) {
+function openDrawer(hotel, room, stay) {
   const scrim = document.getElementById("scrim");
   const drawer = document.getElementById("drawer");
   const today = new Date();
   const iso = (d) => d.toISOString().slice(0, 10);
-  const inDefault = iso(new Date(today.getTime() + 7 * 864e5));
-  const outDefault = iso(new Date(today.getTime() + 9 * 864e5));
+  const inDefault = stay?.checkIn ?? iso(new Date(today.getTime() + 7 * 864e5));
+  const outDefault = stay?.checkOut ?? iso(new Date(today.getTime() + 9 * 864e5));
 
   drawer.innerHTML = `
     <div class="drawer-head">
@@ -125,6 +126,7 @@ function openDrawer(hotel, room) {
   };
   ci.onchange = recalc;
   co.onchange = recalc;
+  recalc();
 
   drawer.querySelectorAll(".pay").forEach((p) =>
     p.addEventListener("click", () => {

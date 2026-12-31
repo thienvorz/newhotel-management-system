@@ -71,7 +71,8 @@ export const api = {
 
   // Hotels / rooms
   getHotel: (id) => raw(`/hotels/${id}`, { auth: false }),
-  listRooms: (hotelId) => raw(`/hotels/${hotelId}/rooms`, { auth: false }),
+  listRooms: (hotelId, stay) =>
+    raw(`/hotels/${hotelId}/rooms${stay ? `?checkIn=${stay.checkIn}&checkOut=${stay.checkOut}` : ""}`, { auth: false }),
   createHotel: (payload) => raw("/hotels", { method: "POST", body: payload }),
   addRoom: (hotelId, payload) => raw(`/hotels/${hotelId}/rooms`, { method: "POST", body: payload }),
 

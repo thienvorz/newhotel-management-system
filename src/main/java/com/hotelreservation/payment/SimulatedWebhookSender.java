@@ -13,10 +13,12 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * The provider's side of a simulated payment: posts the signed outcome to our webhook over
- * real HTTP, and redelivers until it gets a 2xx, as real gateways do.
+ * real HTTP, and redelivers until it gets a 2xx, as real gateways do. A share of webhooks can
+ * be lost on purpose to exercise reconciliation.
  */
 @Slf4j
 @Component
@@ -27,17 +29,24 @@ public class SimulatedWebhookSender {
     private final ObjectMapper objectMapper;
     private final WebhookSignature signature;
     private final URI webhookUrl;
+    private final int lossPercent;
     private final HttpClient http = HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_1_1).connectTimeout(Duration.ofSeconds(5)).build();
 
     public SimulatedWebhookSender(ObjectMapper objectMapper, WebhookSignature signature,
-                                  @Value("${app.payment.webhook-url}") URI webhookUrl) {
+                                  @Value("${app.payment.webhook-url}") URI webhookUrl,
+                                  @Value("${app.payment.simulated-webhook-loss-percent}") int lossPercent) {
         this.objectMapper = objectMapper;
         this.signature = signature;
         this.webhookUrl = webhookUrl;
+        this.lossPercent = lossPercent;
     }
 
     public void sendAfter(Duration delay, PaymentWebhook webhook) {
+        if (ThreadLocalRandom.current().nextInt(100) < lossPercent) {
+            log.warn("Simulating a lost webhook for reservation {}", webhook.reservationId());
+            return;
+        }
         Thread.startVirtualThread(() -> {
             try {
                 Thread.sleep(delay);

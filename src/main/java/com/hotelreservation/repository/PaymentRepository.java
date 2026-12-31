@@ -15,6 +15,7 @@ import java.util.Optional;
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
     Optional<Payment> findByReservationId(Long reservationId);
     List<Payment> findByStatus(PaymentStatus status);
+    List<Payment> findByReservationIdInAndStatus(List<Long> reservationIds, PaymentStatus status);
 
     @Transactional
     @Modifying

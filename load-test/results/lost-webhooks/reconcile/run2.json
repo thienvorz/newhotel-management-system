@@ -1,0 +1,37 @@
+{
+  "scenario": "lost-webhooks",
+  "variant": "reconcile",
+  "run": 2,
+  "at": "2026-12-31T18:39:21.143Z",
+  "webhookLossPercent": 30,
+  "accepted": 419,
+  "chargedByGateway": 419,
+  "viewAtCrash": {
+    "CONFIRMED/SUCCESS": 249,
+    "PAYMENT_PENDING/INITIATED": 170
+  },
+  "finalView": {
+    "CONFIRMED/SUCCESS": 419
+  },
+  "chargedWithoutBookingOrRefund": 0,
+  "webhooksDropped": 127,
+  "settledByReconciliation": 170,
+  "unsettledAtEnd": 0,
+  "secondsFromRestartToSettled": 108,
+  "db": {
+    "reservationsByStatus": {
+      "CANCELLED": 4,
+      "CONFIRMED": 419
+    },
+    "doubleBookedRoomNights": 0,
+    "activeNights": 419,
+    "inventoryRows": 423,
+    "inventoryBooked": 419,
+    "bookedWithoutActiveReservation": 0,
+    "activeNightsWithoutInventory": 0,
+    "paymentsByStatus": {
+      "SUCCESS": 419,
+      "FAILED": 4
+    }
+  }
+}

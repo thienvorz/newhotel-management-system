@@ -70,11 +70,27 @@ PAYMENT_PENDING --(paid)--> CONFIRMED --(customer cancels)--> CANCELLED + refund
 - **Delivered twice**: the event id is stored in the same transaction as the change, so repeats do nothing
 - **Racing with expiry or cancellation**: all three lock the reservation row first, so each sees the other's result
 - **Paid too late**: the payment becomes `REFUND_PENDING` and a job retries the refund until the gateway accepts it
+- **Never arrives**: a job asks the gateway about payments still open after 2 minutes, backing off to once an hour; expiry also asks before releasing a room
 - **Customer submits twice**: the same `Idempotency-Key` returns the same reservation
 
 Gateways are simulated: they settle after a second and call the webhook over real HTTP. Set `PAYMENT_WEBHOOK_SECRET` (and `JWT_SECRET`) outside development, because anyone who knows the default can confirm bookings.
 
 A scheduler (`ReservationScheduler`) reclaims inventory from `PAYMENT_PENDING` reservations that blow past their payment window, and emits daily occupancy/revenue reports.
+
+---
+
+## Availability search and caching
+
+`POST /hotels/search` returns only hotels with a room free on every night of the stay, with the lowest price and room count. One SQL query finds and pages the hotels, two more load images and amenities, however many hotels are on the page.
+
+Results are cached in Redis by `StampedeSafeCache`:
+
+- **Fresh (under 20 s)**: served from Redis
+- **Stale (20-60 s)**: served at once while a single request reloads it in the background
+- **Missing**: a single request runs the query and the others wait for its result, across all instances
+- **Redis down**: requests go straight to the database
+
+A search may therefore show a room that was just taken. That is a deliberate trade-off: booking never reads the cache and always checks the inventory rows.
 
 ---
 
@@ -152,7 +168,7 @@ mvn test
 ```
 
 - **Unit**: `JwtServiceTest`, `PaymentGatewayFactoryTest`
-- **Integration**: `PaymentFlowTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
+- **Integration**: `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
 - **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one gets the room, the rest are rejected as unavailable, and the database agrees
 - **Load**: k6 script in [`docs/loadtest.k6.js`](docs/loadtest.k6.js)
 

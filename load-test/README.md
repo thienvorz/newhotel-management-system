@@ -34,6 +34,60 @@ tar cf - Dockerfile pom.xml src | docker build -t hre-loadtest:async-payment -  
 WARMUP_SECONDS=180 node load-test/slow-gateway.mjs async-payment 10 2
 ```
 
+## Mất webhook và app chết giữa chừng: không mất tiền của khách
+
+Bỏ ngẫu nhiên 30% webhook, 40 luồng đặt phòng liên tục, `docker kill` app sau 15 giây rồi khởi động lại. Sau đó đối chiếu sổ của gateway giả lập (nằm ngoài app) với DB.
+
+| Lượt | Gateway đã trừ tiền | DB chưa biết lúc app chết | Đối soát tìm lại | Trừ tiền mà không có phòng hay hoàn tiền |
+|---|---|---|---|---|
+| 1 | 333 | 120 | 120 | **0** |
+| 2 | 419 | 170 | 170 | **0** |
+
+- Mọi đơn đã trả tiền đều được `CONFIRMED`; mọi đơn khác được hủy và trả phòng, khoảng 110 giây sau khi bắt đầu khởi động lại app.
+- Để đo nhanh, kịch bản này hỏi gateway sau 10 giây và quét mỗi 5 giây; mặc định của app là 2 phút và 1 phút. Hạn thanh toán là 1 phút thay vì 15.
+- Gateway là giả lập; chưa thử với Stripe thật.
+
+```bash
+tar cf - Dockerfile pom.xml src | docker build -t hre-loadtest:reconcile -
+node load-test/lost-webhooks.mjs reconcile 1
+```
+
+## Tìm phòng trống trên 1 triệu dòng inventory
+
+2.000 khách sạn, 40.000 phòng, khoảng 1 triệu đêm đã đặt ([seed-search.sql](sql/seed-search.sql)). 50 VU tìm liên tục trong 30 giây, 2 lượt mỗi bản.
+
+| Bản | Lượt tìm/giây | p50 | p95 |
+|---|---|---|---|
+| Cũ (N+1, **bỏ qua ngày**) | 74 / 65 | 664 / 789 ms | 1.001 / 1.092 ms |
+| Mới, lọc đúng phòng trống, không cache | 125 / 124 | 377 / 381 ms | 823 / 841 ms |
+| **Mới, có cache** | **339 / 419** | **76 / 66 ms** | 552 / 410 ms |
+
+**Cache stampede** (200 lượt tìm toàn quốc giống hệt nhau cùng lúc, cache trống):
+
+| Bản | Số lần chạy truy vấn | Trung vị | Chậm nhất |
+|---|---|---|---|
+| Không cache | 200 | 3.538 / 2.497 ms | 5.291 / 4.392 ms |
+| Có cache | **1** | 777 / 609 ms | 916 / 730 ms |
+
+Chọn index bằng `EXPLAIN ANALYZE` (thời gian trong Postgres, cache ấm):
+
+| Thử | Tìm trong 1 thành phố | Tìm toàn quốc |
+|---|---|---|
+| Ban đầu | 17 ms | 125 ms |
+| Thêm `lower(city)` | 29 ms, chậm hơn | không đo |
+| **Thêm `(stay_date, room_id) WHERE booked`** | 19-24 ms | **46 ms** |
+
+- **Giữ index partial** vì tìm toàn quốc là trường hợp nặng nhất; tìm theo thành phố gần như không đổi.
+- **Bỏ `lower(city)`:** bảng hotels nhỏ nên quét hết cũng chỉ mất khoảng 1 ms, và index này làm Postgres chọn kế hoạch kém hơn.
+- **Xóa `idx_inventory_room_date`** (42 MB): trùng hoàn toàn với index của unique constraint.
+- **Đọc số có cache:** mỗi lượt bắt đầu với cache trống và chỉ có khoảng 2.100 tổ hợp tìm kiếm. Thực tế nhiều tổ hợp hơn thì tỉ lệ trúng cache thấp hơn.
+- **Warm-up chỉ 40 giây** cho mỗi bản, nên so sánh giữa các bản đáng tin hơn con số tuyệt đối.
+
+```bash
+tar cf - Dockerfile pom.xml src | docker build -t hre-loadtest:search -   # bản cũ: build từ commit 6af3e43, tag reconcile
+node load-test/search.mjs search on 2
+```
+
 ## Bug phát hiện
 
 1. **`main` không đặt được phòng.** `book()` gọi `reserveInventory()` và `settlePayment()` trong cùng class, bỏ qua proxy của Spring nên `@Transactional` không có tác dụng. Truy vấn `FOR UPDATE` ném `Query requires transaction be in progress`. Đã sửa trên nhánh `fix/booking-transaction` bằng `TransactionTemplate`. Test JUnit lúc đó không bắt được vì chỉ yêu cầu số thành công ≤ 1; sau khi đo đã sửa thành đúng 1.

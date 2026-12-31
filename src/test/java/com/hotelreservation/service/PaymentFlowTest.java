@@ -15,16 +15,19 @@ import com.hotelreservation.exception.BusinessException;
 import com.hotelreservation.exception.RoomUnavailableException;
 import com.hotelreservation.payment.PaymentWebhook;
 import com.hotelreservation.payment.PaymentWebhook.Outcome;
+import com.hotelreservation.payment.SimulatedLedger;
 import com.hotelreservation.payment.SimulatedWebhookSender;
 import com.hotelreservation.payment.WebhookSignature;
 import com.hotelreservation.repository.PaymentRepository;
 import com.hotelreservation.repository.ReservationRepository;
 import com.hotelreservation.repository.RoomInventoryRepository;
+import com.hotelreservation.scheduler.ReservationScheduler;
 import com.hotelreservation.security.JwtService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -49,6 +52,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
@@ -58,7 +62,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Payment outcomes arriving normally, twice, forged, late, and at the same moment as expiry. */
+/** Payment outcomes arriving normally, twice, forged, late, never, and at the same moment as expiry. */
 @AutoConfigureMockMvc
 class PaymentFlowTest extends AbstractIntegrationTest {
 
@@ -74,6 +78,10 @@ class PaymentFlowTest extends AbstractIntegrationTest {
     @Autowired ReservationService reservationService;
     @Autowired PaymentService paymentService;
     @Autowired PaymentWebhookService webhookService;
+    @Autowired PaymentReconciliationService reconciliationService;
+    @Autowired ReservationScheduler scheduler;
+    @Autowired SimulatedLedger ledger;
+    @Autowired StringRedisTemplate redis;
     @Autowired ReservationRepository reservationRepository;
     @Autowired PaymentRepository paymentRepository;
     @Autowired RoomInventoryRepository inventoryRepository;
@@ -209,6 +217,133 @@ class PaymentFlowTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAYMENT_PENDING"));
 
         assertThatThrownBy(() -> reservationService.get(held.id(), 999L)).hasMessageContaining("not found");
+    }
+
+    @Test
+    void lostWebhookIsRecoveredByAskingTheGateway() {
+        ReservationResponse paid = book();
+        ReservationResponse declined = book();
+        gatewaySays(paid, Outcome.SUCCEEDED, Instant.now());
+        gatewaySays(declined, Outcome.FAILED, Instant.now());
+
+        reconciliationService.reconcileDuePayments(); // too early: the webhook may still come
+        assertState(paid, ReservationStatus.PAYMENT_PENDING, PaymentStatus.INITIATED, true);
+
+        makeDue(paid);
+        makeDue(declined);
+        reconciliationService.reconcileDuePayments();
+        assertState(paid, ReservationStatus.CONFIRMED, PaymentStatus.SUCCESS, true);
+        assertState(declined, ReservationStatus.CANCELLED, PaymentStatus.FAILED, false);
+    }
+
+    @Test
+    void expiryAsksTheGatewayBeforeTakingAPaidRoomAway() {
+        ReservationResponse paid = book();
+        ReservationResponse unpaid = book();
+        gatewaySays(paid, Outcome.SUCCEEDED, Instant.now());
+        gatewaySays(unpaid, Outcome.SUCCEEDED, Instant.now().plusSeconds(600));
+        letPaymentWindowPass(paid);
+        letPaymentWindowPass(unpaid);
+
+        scheduler.releaseExpiredReservations();
+
+        assertState(paid, ReservationStatus.CONFIRMED, PaymentStatus.SUCCESS, true);
+        assertState(unpaid, ReservationStatus.CANCELLED, PaymentStatus.INITIATED, false);
+
+        // The second customer's payment goes through later, and that webhook is lost too.
+        gatewaySays(unpaid, Outcome.SUCCEEDED, Instant.now());
+        makeDue(unpaid);
+        reconciliationService.reconcileDuePayments();
+        assertState(unpaid, ReservationStatus.CANCELLED, PaymentStatus.REFUND_PENDING, false);
+    }
+
+    @Test
+    void roomsAreReleasedEvenWhenTheGatewayIsDown() {
+        ReservationResponse held = book();
+        gatewayIsDownFor(held);
+        letPaymentWindowPass(held);
+
+        scheduler.releaseExpiredReservations();
+
+        // Still INITIATED, so reconciliation keeps asking until it knows about the money.
+        assertState(held, ReservationStatus.CANCELLED, PaymentStatus.INITIATED, false);
+    }
+
+    @Test
+    void unansweredChecksBackOff() {
+        ReservationResponse held = book();
+        gatewayIsDownFor(held);
+        makeDue(held);
+
+        reconciliationService.reconcileDuePayments();
+        assertThat(payment(held).getAttempts()).isEqualTo(1);
+        reconciliationService.reconcileDuePayments(); // not due again yet
+        assertThat(payment(held).getAttempts()).isEqualTo(1);
+
+        makeDue(held);
+        reconciliationService.reconcileDuePayments();
+        assertThat(payment(held).getAttempts()).isEqualTo(2);
+        assertThat(payment(held).getNextCheckAt())
+                .isBetween(Instant.now().plusSeconds(90), Instant.now().plusSeconds(150));
+    }
+
+    @Test
+    void paymentTheGatewayNeverSawIsClosedButStillRefundedIfItTurnsUp() throws Exception {
+        ReservationResponse held = book();
+        awaitPaymentRequest(held);
+        redis.delete(SimulatedLedger.key(held.id()));
+
+        reconciliationService.check(List.of(held.id())); // customer may still be waiting
+        assertState(held, ReservationStatus.PAYMENT_PENDING, PaymentStatus.INITIATED, true);
+
+        reservationService.cancel(held.id(), CUSTOMER_ID);
+        reconciliationService.check(List.of(held.id()));
+        assertState(held, ReservationStatus.CANCELLED, PaymentStatus.FAILED, false);
+
+        deliver(webhook(held, Outcome.SUCCEEDED), 200);
+        assertState(held, ReservationStatus.CANCELLED, PaymentStatus.REFUND_PENDING, false);
+    }
+
+    @Test
+    void reconciliationRacingWithTheWebhookSettlesOnce() throws Exception {
+        for (int i = 0; i < 10; i++) {
+            ReservationResponse held = book();
+            gatewaySays(held, Outcome.SUCCEEDED, Instant.now());
+            makeDue(held);
+            PaymentWebhook webhook = webhook(held, Outcome.SUCCEEDED);
+
+            List<Object> results = together(List.of(
+                    () -> { webhookService.handle(webhook); return "ok"; },
+                    () -> { reconciliationService.reconcileDuePayments(); return "ok"; },
+                    () -> { reconciliationService.reconcileDuePayments(); return "ok"; }));
+
+            assertThat(results).containsOnly("ok");
+            assertState(held, ReservationStatus.CONFIRMED, PaymentStatus.SUCCESS, true);
+            verify(eventPublisher, times(1))
+                    .publish(eq(KafkaTopicsConfig.RESERVATION_CONFIRMED), eq(held.id().toString()), any());
+        }
+    }
+
+    /** Overwrites the simulated gateway's random decision, once it has made one. */
+    private void gatewaySays(ReservationResponse r, Outcome outcome, Instant settlesAt) {
+        awaitPaymentRequest(r);
+        redis.delete(SimulatedLedger.key(r.id()));
+        ledger.recordOnce(new SimulatedLedger.Entry(webhook(r, outcome), settlesAt));
+    }
+
+    private void gatewayIsDownFor(ReservationResponse r) {
+        awaitPaymentRequest(r);
+        redis.opsForValue().set(SimulatedLedger.key(r.id()), "unreadable"); // makes lookUp() throw
+    }
+
+    private void awaitPaymentRequest(ReservationResponse r) {
+        verify(webhookSender, timeout(5000)).sendAfter(any(), argThat(w -> w.reservationId().equals(r.id())));
+    }
+
+    private void makeDue(ReservationResponse r) {
+        Payment payment = payment(r);
+        payment.setNextCheckAt(Instant.now().minusSeconds(1));
+        paymentRepository.save(payment);
     }
 
     private ReservationResponse book() {
