@@ -12,7 +12,7 @@ No build step, no framework: it runs as-is when served over HTTP.
 | Hotel + booking | `#/hotels/:id` | Room list + booking drawer showing the lock → payment → confirmed lifecycle |
 | My trips | `#/trips` | Auth required; cancel releases inventory |
 | Operations | `#/admin` | ADMIN / HOTEL_MANAGER only; live dashboard metrics |
-| Auth | `#/login` | Sign in + register (role-aware) |
+| Auth | `#/login` | Sign in + register (new accounts are customers) |
 
 ## Structure
 

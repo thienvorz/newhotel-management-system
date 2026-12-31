@@ -13,7 +13,7 @@
       "request": {
         "method": "POST",
         "header": [{ "key": "Content-Type", "value": "application/json" }],
-        "body": { "mode": "raw", "raw": "{\n  \"email\": \"customer@hotel.com\",\n  \"password\": \"Password123!\",\n  \"fullName\": \"Jane\",\n  \"role\": \"CUSTOMER\"\n}" },
+        "body": { "mode": "raw", "raw": "{\n  \"email\": \"customer@hotel.com\",\n  \"password\": \"Password123!\",\n  \"fullName\": \"Jane\"\n}" },
         "url": { "raw": "{{baseUrl}}/api/v1/auth/register", "host": ["{{baseUrl}}"], "path": ["api","v1","auth","register"] }
       }
     },
