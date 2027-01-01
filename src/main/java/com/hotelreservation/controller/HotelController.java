@@ -6,6 +6,8 @@ import com.hotelreservation.security.SecurityUtils;
 import com.hotelreservation.service.HotelService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -54,7 +56,7 @@ public class HotelController {
 
     @PostMapping("/{id}/images")
     @PreAuthorize("hasAnyRole('HOTEL_MANAGER','ADMIN')")
-    public ResponseEntity<Void> addImage(@PathVariable Long id, @RequestParam String url) {
+    public ResponseEntity<Void> addImage(@PathVariable Long id, @RequestParam @Size(max = 1024) @Pattern(regexp = "https?://\\S+", message = "must be a web address") String url) {
         hotelService.addImage(id, url);
         return ResponseEntity.accepted().build();
     }

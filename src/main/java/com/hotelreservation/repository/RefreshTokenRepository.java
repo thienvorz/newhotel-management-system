@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.Optional;
 
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
@@ -18,6 +19,12 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Transactional
     @Query("delete from RefreshToken r where r.token = :token")
     void deleteByToken(String token);
+
+    /** Used tokens are kept until they expire, because seeing one again is how theft is noticed. */
+    @Modifying
+    @Transactional
+    @Query("delete from RefreshToken r where r.expiresAt < :cutoff")
+    int deleteExpired(Instant cutoff);
 
     @Modifying
     @Transactional

@@ -27,7 +27,7 @@ public class RoomService {
 
     @Transactional
     public RoomResponse addRoom(Long hotelId, RoomRequest req) {
-        Hotel hotel = hotelRepository.findById(hotelId)
+        Hotel hotel = hotelRepository.findByIdAndActiveTrue(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel not found: " + hotelId));
         securityUtils.requireCanManage(hotel);
         Room room = Room.builder()
@@ -44,6 +44,9 @@ public class RoomService {
     @Transactional(readOnly = true)
     public List<RoomResponse> listByHotel(Long hotelId, LocalDate checkIn, LocalDate checkOut) {
         SearchService.validateStay(checkIn, checkOut);
+        if (!hotelRepository.existsByIdAndActiveTrue(hotelId)) {
+            throw new ResourceNotFoundException("Hotel not found: " + hotelId);
+        }
         List<Room> rooms = checkIn == null ? roomRepository.findByHotelId(hotelId)
                 : roomRepository.findAvailable(hotelId, checkIn, checkOut);
         return rooms.stream().map(roomMapper::toResponse).toList();

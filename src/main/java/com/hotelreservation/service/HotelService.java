@@ -82,7 +82,7 @@ public class HotelService {
     }
 
     private Hotel find(Long id) {
-        return hotelRepository.findById(id)
+        return hotelRepository.findByIdAndActiveTrue(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel not found: " + id));
     }
 }

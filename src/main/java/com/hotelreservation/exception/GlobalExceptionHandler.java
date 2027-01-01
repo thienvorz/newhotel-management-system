@@ -2,6 +2,8 @@ package com.hotelreservation.exception;
 
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +26,15 @@ import java.util.Map;
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    /**
+     * Mistakes only the database can catch without a race. Any other violation is a bug of ours.
+     * PostgreSQL named these constraints; see the migrations.
+     */
+    private static final Map<String, BusinessException> CONSTRAINTS = Map.of(
+            "rooms_hotel_id_room_number_key", new BusinessException("This hotel already has a room with that number", HttpStatus.CONFLICT),
+            "users_email_key", new BusinessException("Email already registered", HttpStatus.CONFLICT),
+            "hotel_amenities_amenity_id_fkey", new BusinessException("Unknown amenity", HttpStatus.BAD_REQUEST));
 
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiError> handleBusiness(BusinessException ex, HttpServletRequest req) {
@@ -67,6 +78,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ApiError> handleUnreadable(HttpServletRequest req) {
         return build(HttpStatus.BAD_REQUEST, "The request is not valid", req, null);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> handleConstraint(DataIntegrityViolationException ex, HttpServletRequest req) {
+        if (ex.getCause() instanceof ConstraintViolationException violation && violation.getConstraintName() != null) {
+            BusinessException known = CONSTRAINTS.get(violation.getConstraintName());
+            if (known != null) return handleBusiness(known, req);
+        }
+        return handleGeneric(ex, req);
     }
 
     /** Exception messages can contain SQL and data, so they go to the log and never to the client. */

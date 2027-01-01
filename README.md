@@ -54,6 +54,8 @@ Double booking is prevented with **defense in depth**. Each layer catches races 
 3. **Optimistic locking** (`@Version` on inventory + reservation) **+ bounded retry** — for lower-contention updates without holding row locks.
 4. **Unique constraint** `(room_id, stay_date)` — the final DB backstop. Correctness never depends on app timing alone.
 
+If Redis is down, booking continues on the last three layers, and cached reads go to the database.
+
 Transaction isolation is **READ_COMMITTED**, with strong locking scoped only to contended rows (not full SERIALIZABLE) to preserve throughput. See `ReservationService` for heavily-commented rationale on each strategy.
 
 ### Reservation lifecycle
@@ -193,7 +195,7 @@ mvn test
 ```
 
 - **Unit**: `JwtServiceTest`, `PaymentGatewayFactoryTest`
-- **Integration**: `AuthSecurityTest`, `ActuatorExposureTest`, `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
+- **Integration**: `AuthSecurityTest`, `ActuatorExposureTest`, `InvalidDataTest`, `RedisOutageTest`, `AdminDashboardTest`, `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
 - **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one gets the room, the rest are rejected as unavailable, and the database agrees
 - **Load**: k6 scenarios, how to run them and results in [`load-test/`](load-test/README.md)
 

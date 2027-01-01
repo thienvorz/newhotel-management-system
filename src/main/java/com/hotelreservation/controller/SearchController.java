@@ -5,6 +5,7 @@ import com.hotelreservation.dto.search.HotelSearchRequest;
 import com.hotelreservation.dto.search.HotelSearchResult;
 import com.hotelreservation.service.SearchService;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -25,7 +26,7 @@ public class SearchController {
 
     @PostMapping("/search")
     public ResponseEntity<PageResponse<HotelSearchResult>> search(
-            @RequestBody HotelSearchRequest req,
+            @Valid @RequestBody HotelSearchRequest req,
             @PageableDefault(size = 20, sort = "starRating", direction = Sort.Direction.DESC) Pageable pageable) {
         return ResponseEntity.ok(searchService.search(req, pageable));
     }

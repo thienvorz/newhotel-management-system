@@ -23,7 +23,7 @@ public abstract class AbstractIntegrationTest {
             .withUsername("hotel")
             .withPassword("hotel_pass");
 
-    static final GenericContainer<?> redis = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
+    protected static final GenericContainer<?> redis = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
 
     static {
         Startables.deepStart(postgres, redis).join();
