@@ -58,7 +58,7 @@ public class SearchService {
         return cache.get(key, RESULT, freshFor, keepFor, () -> searchRepository.search(criteria, page, size, order));
     }
 
-    static void validateStay(LocalDate checkIn, LocalDate checkOut) {
+    public static void validateStay(LocalDate checkIn, LocalDate checkOut) {
         if (checkIn == null && checkOut == null) return;
         if (checkIn == null || checkOut == null) {
             throw new BusinessException("Give both check-in and check-out, or neither", HttpStatus.BAD_REQUEST);

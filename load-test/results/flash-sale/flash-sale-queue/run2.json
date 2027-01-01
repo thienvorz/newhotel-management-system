@@ -1,0 +1,68 @@
+{
+  "scenario": "flash-sale",
+  "variant": "flash-sale",
+  "mode": "queue",
+  "killedInstance": false,
+  "instances": 3,
+  "crowd": 2000,
+  "rooms": 100,
+  "run": 2,
+  "at": "2027-01-01T07:30:51.989Z",
+  "hostBusyBeforePct": 18.3,
+  "ordinaryBookingMs": {
+    "p50": 18,
+    "p95": 58,
+    "max": 212,
+    "count": 1200
+  },
+  "ordinaryFailed": 0,
+  "crowdRequests": 18924,
+  "crowdRequestMs": {
+    "p50": 4,
+    "p95": 37,
+    "max": 204,
+    "count": 16433
+  },
+  "crowdErrors": 0,
+  "roomAfterMs": {
+    "p50": 5289,
+    "p95": 12298,
+    "max": 18832,
+    "count": 124
+  },
+  "bought": 124,
+  "gaveBack": 24,
+  "admittedButNoRoom": 0,
+  "dbCommitsPerSecond": 122,
+  "cpuPct": {
+    "nginx-1": 14.73,
+    "app-2": 36.32,
+    "app-1": 30.58,
+    "app-3": 37.3,
+    "kafka-1": 17.46,
+    "postgres-1": 14.7,
+    "redis-1": 11.62,
+    "zookeeper-1": 0.15
+  },
+  "db": {
+    "reservationsByStatus": {
+      "CANCELLED": 24,
+      "CONFIRMED": 2101
+    },
+    "doubleBookedRoomNights": 0,
+    "activeNights": 2101,
+    "inventoryRows": 2101,
+    "inventoryBooked": 2101,
+    "bookedWithoutActiveReservation": 0,
+    "activeNightsWithoutInventory": 0,
+    "paymentsByStatus": {
+      "SUCCESS": 2101,
+      "REFUNDED": 24
+    },
+    "saleRoomsSold": 100,
+    "saleRoomsPaid": 100,
+    "saleRoomsCancelled": 24,
+    "customersWithTwoRooms": 0
+  },
+  "unexpected": []
+}

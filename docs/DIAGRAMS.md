@@ -13,6 +13,9 @@ erDiagram
     ROOMS ||--o{ ROOM_INVENTORY : "has daily"
     ROOMS ||--o{ RESERVATIONS : "booked as"
     RESERVATIONS ||--|| PAYMENTS : "paid via"
+    HOTELS ||--o{ FLASH_SALES : runs
+    FLASH_SALES |o--o{ ROOM_INVENTORY : holds
+    FLASH_SALES |o--o{ RESERVATIONS : "sold in"
 
     USERS {
         bigint id PK
@@ -40,12 +43,26 @@ erDiagram
         string status
         bigint version
     }
+    FLASH_SALES {
+        bigint id PK
+        bigint hotel_id FK
+        string name
+        string room_type
+        int capacity
+        int rooms
+        date check_in
+        date check_out
+        numeric price
+        timestamp starts_at
+        timestamp ends_at
+    }
     ROOM_INVENTORY {
         bigint id PK
         bigint room_id FK
         date stay_date
         boolean booked
         bigint reservation_id
+        bigint flash_sale_id FK
         bigint version
     }
     RESERVATIONS {
@@ -59,6 +76,7 @@ erDiagram
         numeric total_amount
         string status
         timestamp expires_at
+        bigint flash_sale_id FK
         bigint version
     }
     PAYMENTS {

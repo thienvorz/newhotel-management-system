@@ -1,0 +1,14 @@
+# Added to docker-compose.yml: three app instances behind nginx, on the same port.
+services:
+  app:
+    deploy: { replicas: 3 }
+    ports: !reset []
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx512m
+      APP_FLASHSALE_QUEUEENABLED: ${QUEUE_ENABLED:-true}
+  nginx:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "127.0.0.1:18080:80"

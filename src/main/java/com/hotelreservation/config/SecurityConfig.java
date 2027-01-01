@@ -49,6 +49,7 @@ public class SecurityConfig {
                 .permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook").permitAll() // checked by signature
                 .requestMatchers(HttpMethod.GET, "/api/v1/hotels/*", "/api/v1/hotels/*/rooms").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/flash-sales", "/api/v1/flash-sales/*", "/api/v1/flash-sales/*/queue/*").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated())
             // Hand filter-level rejections to GlobalExceptionHandler, so they get the same 401/403 JSON.

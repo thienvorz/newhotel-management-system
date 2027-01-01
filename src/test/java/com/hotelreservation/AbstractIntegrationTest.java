@@ -47,5 +47,7 @@ public abstract class AbstractIntegrationTest {
         registry.add("app.reservation.expiry-interval", () -> "PT1H");
         registry.add("app.payment.refund-interval", () -> "PT1H");
         registry.add("app.payment.reconcile-interval", () -> "PT1H");
+        registry.add("app.flash-sale.admit-interval", () -> "PT1H");
+        registry.add("app.flash-sale.release-interval", () -> "PT1H");
     }
 }

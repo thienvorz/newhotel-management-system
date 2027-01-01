@@ -49,6 +49,10 @@ public class RoomInventory {
     @Column(name = "reservation_id")
     private Long reservationId;
 
+    /** Set while the night is held for, or was sold in, a flash sale. Held but unsold: booked, without a reservation. */
+    @Column(name = "flash_sale_id")
+    private Long flashSaleId;
+
     @Version
     private Long version;
 }

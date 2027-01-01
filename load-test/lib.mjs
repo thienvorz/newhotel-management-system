@@ -15,8 +15,8 @@ export const save = (file, data) => {
   writeFileSync(file, JSON.stringify(data, null, 2) + '\n');
 };
 
-export function compose(args, env = {}) {
-  const r = spawnSync('docker', ['compose', '-f', join(LT, 'docker-compose.yml'), ...args],
+export function compose(args, env = {}, files = ['docker-compose.yml']) {
+  const r = spawnSync('docker', ['compose', ...files.flatMap((f) => ['-f', join(LT, f)]), ...args],
     { env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 1 << 28 });
   if (r.status !== 0) throw new Error(r.stderr);
   return r.stdout;
@@ -28,10 +28,10 @@ export const sqlFile = (f) => sql(readFileSync(join(LT, 'sql', f), 'utf8'));
 export const dbCheck = () => JSON.parse(sqlFile('check.sql'));
 
 /** Same format as JwtService (HS512, subject = email). Skips 500 slow BCrypt logins. */
-export function token(email) {
+export function token(email, role = 'CUSTOMER') {
   const b = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
   const now = Math.floor(Date.now() / 1000);
-  const head = `${b({ alg: 'HS512' })}.${b({ sub: email, role: 'CUSTOMER', iat: now, exp: now + 6 * 3600 })}`;
+  const head = `${b({ alg: 'HS512' })}.${b({ sub: email, role, iat: now, exp: now + 6 * 3600 })}`;
   return `${head}.${createHmac('sha512', SECRET).update(head).digest('base64url')}`;
 }
 

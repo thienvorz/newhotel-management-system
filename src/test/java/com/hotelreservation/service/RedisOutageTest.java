@@ -88,6 +88,13 @@ class RedisOutageTest extends AbstractIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM reservations WHERE room_id = ?", Long.class, roomId)).isEqualTo(1);
     }
 
+    /** The one exception: without a queue the whole crowd would arrive at once. It gets a clear answer instead. */
+    @Test
+    void flashSalesPause() throws Exception {
+        mockMvc.perform(get("/api/v1/flash-sales/1/queue/some-ticket")).andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("The queue is not available at the moment, please try again"));
+    }
+
     @Test
     void hotelsCanBeReadAndChanged() throws Exception {
         String url = "/api/v1/hotels/" + hotelId;

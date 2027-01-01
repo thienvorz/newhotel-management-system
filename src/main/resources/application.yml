@@ -8,7 +8,7 @@ spring:
   task:
     scheduling:
       pool:
-        size: 3                                # slow gateway calls in one job must not delay the others
+        size: 5                                # slow gateway calls in one job must not delay the others
   application:
     name: hotel-reservation-engine
   datasource:
@@ -72,6 +72,14 @@ app:
     refund-interval: PT10S                     # how often pending refunds are sent
     reconcile-after: PT2M                      # how long to wait for a webhook before asking the gateway
     reconcile-interval: PT1M                   # how often to look for payments due for a check
+  flash-sale:
+    lobby: PT10M                               # how long before the start customers can join the queue
+    max-buying: 50                             # customers let in at the same time, per sale; never more than rooms left
+    turn: PT2M                                 # how long a customer who was let in has to buy
+    payment-window: PT5M                       # shorter than usual, others are waiting for the room
+    admit-interval: PT0.5S                     # how often the next customers are let in
+    release-interval: PT1M                     # how often unsold rooms of ended sales are released
+    queue-enabled: true                        # false only to measure what the queue is worth, see load-test
   search:
     cache-enabled: true
     fresh-for: PT20S                           # after this, results are served while one request reloads them

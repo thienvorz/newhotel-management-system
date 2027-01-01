@@ -4,6 +4,7 @@ import com.hotelreservation.config.KafkaTopicsConfig;
 import com.hotelreservation.domain.Reservation;
 import com.hotelreservation.domain.Room;
 import com.hotelreservation.domain.RoomInventory;
+import com.hotelreservation.domain.enums.PaymentGateway;
 import com.hotelreservation.domain.enums.ReservationStatus;
 import com.hotelreservation.domain.enums.RoomStatus;
 import com.hotelreservation.dto.reservation.ReservationRequest;
@@ -18,6 +19,7 @@ import com.hotelreservation.lock.DistributedLockService;
 import com.hotelreservation.mapper.ReservationMapper;
 import com.hotelreservation.payment.PaymentInitiator;
 import com.hotelreservation.payment.PaymentRequest;
+import com.hotelreservation.repository.FlashSaleRepository;
 import com.hotelreservation.repository.ReservationRepository;
 import com.hotelreservation.repository.RoomInventoryRepository;
 import com.hotelreservation.repository.RoomRepository;
@@ -81,6 +83,7 @@ public class ReservationService {
     private final ReservationRepository reservationRepository;
     private final RoomRepository roomRepository;
     private final RoomInventoryRepository inventoryRepository;
+    private final FlashSaleRepository flashSaleRepository;
     private final PaymentService paymentService;
     private final PaymentInitiator paymentInitiator;
     private final DistributedLockService lockService;
@@ -218,7 +221,7 @@ public class ReservationService {
         if (req.expectedTotal() != null && req.expectedTotal().compareTo(total) != 0) {
             throw new BusinessException("The price has changed, the stay now costs " + total, HttpStatus.CONFLICT);
         }
-        Reservation reservation = reservationRepository.save(Reservation.builder()
+        return assign(rows, Reservation.builder()
                 .customerId(customerId)
                 .hotelId(room.getHotel().getId())
                 .roomId(room.getId())
@@ -229,17 +232,23 @@ public class ReservationService {
                 .status(ReservationStatus.PAYMENT_PENDING)
                 .idempotencyKey(idempotencyKey)
                 .expiresAt(Instant.now().plus(paymentWindowMinutes, ChronoUnit.MINUTES))
-                .build());
+                .build(), req.gateway());
+    }
+
+    /** Saves an unpaid reservation and gives it the nights in {@code rows}, which the caller has locked and found free. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Reservation assign(List<RoomInventory> rows, Reservation draft, PaymentGateway gateway) {
+        Reservation reservation = reservationRepository.save(draft);
 
         // Layer 3/4: flipping booked=true bumps @Version; unique (room,date) is the backstop.
         rows.forEach(r -> { r.setBooked(true); r.setReservationId(reservation.getId()); });
         inventoryRepository.saveAll(rows);
-        paymentService.createPending(reservation, req.gateway());
+        paymentService.createPending(reservation, gateway);
 
         eventPublisher.publish(KafkaTopicsConfig.RESERVATION_CREATED, reservation.getId().toString(),
                 toEvent(reservation));
-        eventPublisher.publish(KafkaTopicsConfig.INVENTORY_UPDATED, room.getId().toString(),
-                new InventoryEvent(room.getId(), req.checkIn(), req.checkOut(), true, Instant.now()));
+        eventPublisher.publish(KafkaTopicsConfig.INVENTORY_UPDATED, reservation.getRoomId().toString(),
+                new InventoryEvent(reservation.getRoomId(), reservation.getCheckIn(), reservation.getCheckOut(), true, Instant.now()));
         return reservation;
     }
 
@@ -300,9 +309,16 @@ public class ReservationService {
         List<LocalDate> dates = datesBetween(firstNight, reservation.getCheckOut());
         if (dates.isEmpty()) return;
         List<RoomInventory> rows = inventoryRepository.lockForDates(reservation.getRoomId(), dates);
+        // While its flash sale is open, the room goes to the next customer in the queue instead of on ordinary sale.
+        boolean backToSale = reservation.getFlashSaleId() != null
+                && flashSaleRepository.findById(reservation.getFlashSaleId()).filter(s -> s.isOpen(Instant.now())).isPresent();
         rows.stream()
                 .filter(r -> reservation.getId().equals(r.getReservationId()))
-                .forEach(r -> { r.setBooked(false); r.setReservationId(null); });
+                .forEach(r -> {
+                    r.setReservationId(null);
+                    r.setBooked(backToSale);
+                    if (!backToSale) r.setFlashSaleId(null);
+                });
         inventoryRepository.saveAll(rows);
         eventPublisher.publish(KafkaTopicsConfig.INVENTORY_UPDATED, reservation.getRoomId().toString(),
                 new InventoryEvent(reservation.getRoomId(), firstNight, reservation.getCheckOut(), false, Instant.now()));

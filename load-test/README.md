@@ -88,6 +88,39 @@ tar cf - Dockerfile pom.xml src | docker build -t hre-loadtest:search -   # bả
 node load-test/search.mjs search on 2
 ```
 
+## Flash sale trên 3 instance: hàng đợi bảo vệ phần còn lại của hệ thống
+
+2.000 khách tranh 100 phòng trong 60 giây, cùng lúc có 20 đơn đặt phòng thường mỗi giây. 3 app instance sau nginx, mỗi instance pool 10 kết nối. Cứ 5 người mua thì khoảng 1 người hủy, nên phòng quay lại sale.
+
+| | Có hàng đợi (3 lượt) | Không có hàng đợi (3 lượt) |
+|---|---|---|
+| Đặt phòng thường, p50 | **20 / 18 / 17 ms** | 4.092 / 3.390 / 3.562 ms |
+| Đặt phòng thường, p95 | **123 / 58 / 38 ms** | 8.414 / 5.993 / 7.042 ms |
+| Request của đám đông, p95 | 94 / 37 / 17 ms | 7.343 / 5.250 / 5.895 ms |
+| Số request của đám đông | 18.969 / 18.924 / 18.949 | 17.472 / 19.934 / 19.680 |
+| Transaction/giây ở Postgres | 121 / 122 / 122 | 634 / 724 / 712 |
+| Mua được phòng sau khi mở bán, p50 | 5,8 / 5,3 / 6,0 giây | **2,1 / 1,6 / 1,5 giây** |
+| Phòng bán và đã trả tiền | 100 / 100 / 100 | 100 / 100 / 100 |
+| Bán trùng, khách có 2 phòng, lỗi | 0 | 0 |
+
+- **Cả hai bản đều bán đúng**, vì database mới là lớp quyết định. Hàng đợi không làm việc bán đúng hơn; nó giữ cho khách đặt phòng thường không bị ảnh hưởng.
+- **Cái giá:** người mua chờ lâu hơn vài giây, vì được cho vào theo từng nhóm.
+- **Không ai được vào rồi bị báo hết phòng:** 0 trường hợp ở cả 4 lượt có hàng đợi.
+- **Giết 1 trong 3 instance ở giây thứ 10** (1 lượt): vẫn bán và thu tiền đủ 100 phòng, không request nào lỗi, đặt phòng thường p50 16 ms, p95 51 ms.
+
+Khi đọc số:
+
+- **Khách được mô phỏng khác nhau:** không có hàng đợi thì mỗi người thử lại sau 2,5-3,5 giây; có hàng đợi thì theo nhịp server yêu cầu (2-15 giây). Một phần lợi ích đến từ việc server điều được nhịp này.
+- **k6, 3 app và database chung một laptop 4 nhân.** Bản không có hàng đợi bị nghẽn CPU, nên số tuyệt đối sẽ khác trên máy chủ thật.
+- **JVM phải nóng trước.** Mỗi lần khởi động, script chạy các sale thử đến khi mỗi instance biên dịch dưới 8 giây trong một sale. Ở một lượt nháp chỉ có 2 sale thử (không lưu kết quả), bản có hàng đợi cũng quá tải và chỉ bán được 82 phòng. Vì vậy đừng deploy ngay trước giờ mở sale.
+
+```bash
+tar cf - Dockerfile pom.xml src | docker build -t hre-loadtest:flash-sale -
+node load-test/flash-sale.mjs flash-sale queue 1,2,3,1k   # 1k: lượt có giết 1 instance
+node load-test/flash-sale.mjs flash-sale direct 1,2,3
+docker compose -f load-test/docker-compose.yml -f load-test/docker-compose.cluster.yml down -v
+```
+
 ## Bug phát hiện
 
 1. **`main` không đặt được phòng.** `book()` gọi `reserveInventory()` và `settlePayment()` trong cùng class, bỏ qua proxy của Spring nên `@Transactional` không có tác dụng. Truy vấn `FOR UPDATE` ném `Query requires transaction be in progress`. Đã sửa trên nhánh `fix/booking-transaction` bằng `TransactionTemplate`. Test JUnit lúc đó không bắt được vì chỉ yêu cầu số thành công ≤ 1; sau khi đo đã sửa thành đúng 1.
@@ -128,7 +161,7 @@ Chạy lẻ: `node load-test/run.mjs <contention|load|expiry> <main|fix|nolock> 
 
 - Thanh toán là mock trong tiến trình, độ trễ 0 ms. Lock được giữ trong lúc thanh toán, nên gateway thật sẽ làm thay đổi kết quả.
 - k6, app, PostgreSQL, Redis và Kafka chạy chung một laptop. Đây không phải năng lực production.
-- Chỉ đo 1 app instance; chưa kiểm chứng khi chạy nhiều instance.
+- Chỉ kịch bản flash sale chạy 3 instance; các kịch bản khác đo 1 instance.
 - "500 đồng thời" là 500 request gửi cùng lúc (lệch tối đa 247 ms); Tomcat xử lý tối đa 200 cái một lúc.
 - Ở kịch bản tải, chênh lệch `fix`/`nolock` nhỏ và phần lớn nằm trong dao động giữa các lượt, không đủ để kết luận lock làm nhanh hay chậm.
 - JWT của user test được ký sẵn bằng secret riêng của stack test, nên không đo hiệu năng đăng nhập.
