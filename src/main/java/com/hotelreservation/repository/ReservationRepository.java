@@ -33,6 +33,10 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
 
     long countByStatus(ReservationStatus status);
 
+    /** The one room a customer may have from a sale; a cancelled one doesn't count. */
+    @Query("select r from Reservation r where r.flashSaleId = :saleId and r.customerId = :customerId and r.status <> 'CANCELLED'")
+    Optional<Reservation> findFlashSalePurchase(@Param("saleId") Long saleId, @Param("customerId") Long customerId);
+
     /** Stays that touch any day from {@code from} to {@code to}, arrivals and departures included. */
     @Query("""
             select new com.hotelreservation.dto.reservation.HotelReservationResponse(

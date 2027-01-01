@@ -13,7 +13,7 @@ An enterprise-grade, event-driven hotel booking backend in the spirit of Booking
 | Language / Framework | Java 21, Spring Boot 3.3 |
 | Security | Spring Security, JWT (access + refresh), BCrypt, method-level `@PreAuthorize` |
 | Persistence | Spring Data JPA, Hibernate, PostgreSQL, Flyway |
-| Caching / Locking | Redis (cache, distributed lock) |
+| Caching / Locking | Redis (cache, distributed lock, flash sale queue) |
 | Messaging | Apache Kafka (event-driven) |
 | Mapping / Boilerplate | MapStruct, Lombok |
 | Docs | springdoc OpenAPI / Swagger UI |
@@ -87,6 +87,30 @@ A scheduler (`ReservationScheduler`) reclaims inventory from `PAYMENT_PENDING` r
 
 ---
 
+## Flash sales
+
+A manager puts identical rooms of a hotel on sale for one stay, at a fixed price, between two moments. Far more customers than rooms may arrive in the same second, so they pass through a queue first:
+
+```
+POST /flash-sales/{id}/queue            join, from 10 minutes before the start; returns a ticket
+GET  /flash-sales/{id}/queue/{ticket}   LOBBY -> WAITING (n ahead) -> ADMITTED; ask again after pollAfterSeconds
+POST /flash-sales/{id}/reservations     buy within 2 minutes, then pay within 5
+```
+
+- **Let in means there is a room**: at most as many customers are let in as rooms are left, 50 at a time. Turns are counted before rooms, so a purchase in between makes the count too low, never too high.
+- **Early arrivals gain nothing**: places of those who join before the start are drawn at random, later ones are first come, first served.
+- **Waiting costs the database nothing**: asking for a place runs one Redis script, without looking up the user. The server tells customers further back to ask less often.
+- **Rooms come back**: if a payment fails or a customer cancels while the sale is open, the next in line gets the room. Customers silent for 45 seconds lose their place.
+- **No leader among instances**: each one admits customers twice a second. An epoch number, checked in the same Redis script, discards a decision based on an outdated count.
+- **Never oversold, even if the queue is wrong**: each purchase locks a different room (`FOR UPDATE SKIP LOCKED`), and a partial unique index allows one room per customer and sale.
+- **If Redis is down**, sales pause with a `503` and ordinary bookings go on. If its data is lost, customers join again; rooms already sold are safe.
+
+A sale's nights are marked booked in `room_inventory` when it is created, so search and ordinary bookings skip them without knowing about sales. Unsold ones are released within about a minute after it ends.
+
+With 2,000 customers after 100 rooms on three instances, ordinary bookings took a median of 17-20 ms with the queue and 3.4-4.1 s without it. All 100 rooms were sold either way, none twice. See [`load-test/`](load-test/README.md) for the setup and its limits.
+
+---
+
 ## Hotel management
 
 Managers reach only their own hotels, admins all of them.
@@ -99,6 +123,9 @@ Managers reach only their own hotels, admins all of them.
 | `GET /manager/hotels/{id}/reservations` | Stays in a period (`from`, `to`, `status`), today by default |
 | `POST /manager/hotels/{id}/reservations/{reservationId}/check-in` | Any day of a paid stay |
 | `POST /manager/hotels/{id}/reservations/{reservationId}/check-out` | Nights left go back on sale, without a refund |
+| `POST /manager/hotels/{id}/flash-sales` | Put rooms on flash sale; refused if any of them is booked in that period |
+| `GET /manager/hotels/{id}/flash-sales` | The hotel's sales and rooms left |
+| `DELETE /manager/hotels/{id}/flash-sales/{saleId}` | End a sale now; rooms already bought stay bought |
 
 A partial unique index allows one checked-in reservation per room, so two guests can't be given the same room even if the desk clicks twice at once.
 
@@ -215,7 +242,7 @@ mvn test
 ```
 
 - **Unit**: `JwtServiceTest`, `PaymentGatewayFactoryTest`
-- **Integration**: `ManagerApiTest`, `AuthSecurityTest`, `ActuatorExposureTest`, `InvalidDataTest`, `RedisOutageTest`, `AdminDashboardTest`, `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
+- **Integration**: `FlashSaleTest`, `ManagerApiTest`, `AuthSecurityTest`, `ActuatorExposureTest`, `InvalidDataTest`, `RedisOutageTest`, `AdminDashboardTest`, `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
 - **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one gets the room, the rest are rejected as unavailable, and the database agrees
 - **Load**: k6 scenarios, how to run them and results in [`load-test/`](load-test/README.md)
 
@@ -232,6 +259,7 @@ src/main/java/com/hotelreservation
 ├── dto             # request/response records
 ├── event           # Kafka events, producer, consumers
 ├── exception       # global handler + custom errors
+├── flashsale       # flash sales and their queue
 ├── lock            # Redis distributed lock
 ├── mapper          # MapStruct mappers
 ├── notification    # Observer channels (Email/SMS)

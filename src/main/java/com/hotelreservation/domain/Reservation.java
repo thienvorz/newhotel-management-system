@@ -58,6 +58,10 @@ public class Reservation extends BaseEntity {
     @Column(name = "idempotency_key", length = 64, updatable = false)
     private String idempotencyKey;
 
+    /** The sale this room was bought in, null for an ordinary booking. */
+    @Column(name = "flash_sale_id", updatable = false)
+    private Long flashSaleId;
+
     @Version
     private Long version;
 }

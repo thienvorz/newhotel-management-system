@@ -5,11 +5,14 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpMethod;
 import org.springframework.lang.NonNull;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.web.authentication.WebAuthenticationDetailsSource;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -19,8 +22,19 @@ import java.io.IOException;
 @RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final RequestMatcher QUEUE_POLL = AntPathRequestMatcher.antMatcher(HttpMethod.GET, "/api/v1/flash-sales/*/queue/*");
+
     private final JwtService jwtService;
     private final CustomUserDetailsService userDetailsService;
+
+    /**
+     * Thousands of customers ask for their place in a flash sale queue every few seconds. Their
+     * ticket is enough, and looking up the user would cost a database query each time.
+     */
+    @Override
+    protected boolean shouldNotFilter(@NonNull HttpServletRequest request) {
+        return QUEUE_POLL.matches(request);
+    }
 
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request,
