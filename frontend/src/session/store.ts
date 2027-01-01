@@ -1,3 +1,5 @@
+import { objectStore } from '../lib/storage.ts'
+
 /**
  * The session as all tabs share it, in IndexedDB.
  *
@@ -11,43 +13,13 @@ export interface Tokens {
   refreshToken: string
 }
 
-const STORE = 'session'
 const KEY = 'tokens'
+const run = objectStore('hotel', 'session')
 
-let connection: Promise<IDBDatabase> | undefined
-
-function open(): Promise<IDBDatabase> {
-  connection ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('hotel', 1)
-    request.onupgradeneeded = () => request.result.createObjectStore(STORE)
-    request.onsuccess = () => {
-      const db = request.result
-      // The browser may close it, for example when the user clears site data.
-      db.onclose = () => (connection = undefined)
-      db.onversionchange = () => {
-        db.close()
-        connection = undefined
-      }
-      resolve(db)
-    }
-    request.onerror = () => reject(request.error ?? new Error('IndexedDB is not available'))
-  }).catch((error: unknown) => {
-    connection = undefined
-    throw error
+export const readTokens = () =>
+  run<Tokens | undefined>('readonly', (store, finish) => {
+    const read = store.get(KEY) as IDBRequest<Tokens | undefined>
+    read.onsuccess = () => finish(read.result)
   })
-  return connection
-}
-
-async function run<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
-  const db = await open()
-  return new Promise((resolve, reject) => {
-    const transaction = db.transaction(STORE, mode)
-    const request = action(transaction.objectStore(STORE))
-    transaction.oncomplete = () => resolve(request.result)
-    transaction.onabort = () => reject(transaction.error ?? new Error('IndexedDB transaction aborted'))
-  })
-}
-
-export const readTokens = () => run<Tokens | undefined>('readonly', (store) => store.get(KEY) as IDBRequest<Tokens | undefined>)
-export const writeTokens = (tokens: Tokens) => run('readwrite', (store) => store.put(tokens, KEY))
-export const deleteTokens = () => run('readwrite', (store) => store.delete(KEY))
+export const writeTokens = (tokens: Tokens) => run<void>('readwrite', (store) => void store.put(tokens, KEY))
+export const deleteTokens = () => run<void>('readwrite', (store) => void store.delete(KEY))

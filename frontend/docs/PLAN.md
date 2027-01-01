@@ -9,7 +9,7 @@ Viết lại `frontend/` bằng React, chia 5 PR, mỗi session làm một PR. B
 | PR | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Khung dự án, CI, đăng nhập, tìm phòng, chi tiết khách sạn | Đã merge (#12) |
-| 2 | Đặt phòng, chờ thanh toán, đơn của tôi, huỷ đơn | Chưa |
+| 2 | Đặt phòng, chờ thanh toán, đơn của tôi, huỷ đơn | Xong code, chờ merge (nhánh `feat/frontend-booking`) |
 | 3 | Flash sale | Chưa |
 | 4 | Manager và admin | Chưa, cần chốt API lịch phòng trước |
 | 5 | Đo tổng thể và tối ưu | Chưa |
@@ -20,7 +20,7 @@ Viết lại `frontend/` bằng React, chia 5 PR, mỗi session làm một PR. B
 - TypeScript strict; type của API luôn sinh bằng `npm run api`, không gõ tay.
 - Không dùng `dangerouslySetInnerHTML` và `localStorage` (ESLint chặn cả hai, lý do trong decisions.md).
 - Thêm trang mới thì thêm giới hạn vào `bundle-limits.json`, nếu không CI báo lỗi.
-- Số liệu phải đo được, lưu script, kết quả và điều kiện đo; kết quả không đẹp vẫn ghi.
+- Không đo hiệu năng ở PR 2–4, để dành cho PR 5. Số liệu đã ghi thì phải đo được, lưu script, kết quả và điều kiện đo; kết quả không đẹp vẫn ghi.
 - Giao diện và đường dẫn bằng tiếng Anh (chủ dự án đổi từ tiếng Việt), navy + cam, tiền hiển thị bằng USD. Cuối PR giải thích kỹ thuật bằng tiếng Việt kèm câu hỏi phỏng vấn.
 
 ## PR 2: đặt phòng
@@ -62,6 +62,9 @@ Viết lại `frontend/` bằng React, chia 5 PR, mỗi session làm một PR. B
 | OpenAPI thiếu trường bắt buộc, null, kiểu lỗi; sai `Pageable` | `scripts/generate-api.mjs` bổ sung, danh sách null khai tay |
 | **Refresh token đã đổi mà phản hồi bị rớt thì mọi phiên bị đăng xuất** | Không sửa hết được ở frontend. Backend cần chấp nhận lại token cũ trong vài giây |
 | Lỗi không có mã riêng | Chọn câu báo lỗi theo mã HTTP và ngữ cảnh |
-| Đơn không có tên khách sạn, số phòng, lý do huỷ, trạng thái hoàn tiền | PR 2 gọi thêm API khách sạn và phòng |
+| Đơn không có tên khách sạn, số phòng | Trang đơn gọi thêm API khách sạn (mỗi khách sạn một request) và phòng. Khách sạn đã đóng thì không lấy được tên |
+| Đơn không có lý do huỷ, trạng thái hoàn tiền | `CANCELLED` mà còn `expiresAt` là chưa từng thanh toán (`wasNeverPaid`). Không phân biệt được bị từ chối, quá hạn hay khách tự huỷ |
+| Không tra được đơn theo `Idempotency-Key` | Muốn biết kết quả chỉ có cách gửi lại đơn, nên để lâu thì phải hỏi khách trước |
+| `GET /reservations/me` không phân trang | Hiện tất cả |
 | Flash sale không có giá gốc và danh sách phòng | PR 3, 4 không hiện % giảm chính xác |
 | Không lưu đơn vị tiền | Hiển thị USD |

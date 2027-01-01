@@ -5,7 +5,9 @@
   "src/hotel/HotelPage.tsx": 128,
   "src/session/LoginPage.tsx": 119,
   "src/session/RegisterPage.tsx": 119,
-  "src/trips/TripsPage.tsx": 125,
+  "src/booking/BookPage.tsx": 130,
+  "src/trips/TripsPage.tsx": 129,
+  "src/trips/TripPage.tsx": 128,
   "src/app/ComingSoon.tsx": 117,
   "src/ui/StayCalendar.tsx": 140
 }

@@ -32,7 +32,11 @@ export const router = createBrowserRouter([
           { path: 'register', lazy: () => import('../session/RegisterPage.tsx') },
           {
             element: <RequireRole roles={['CUSTOMER']} />,
-            children: [{ path: 'my-bookings', lazy: () => import('../trips/TripsPage.tsx') }],
+            children: [
+              { path: 'hotels/:id/rooms/:roomId/book', lazy: () => import('../booking/BookPage.tsx') },
+              { path: 'my-bookings', lazy: () => import('../trips/TripsPage.tsx') },
+              { path: 'my-bookings/:id', lazy: () => import('../trips/TripPage.tsx') },
+            ],
           },
           {
             element: <RequireRole roles={['HOTEL_MANAGER', 'ADMIN']} />,
