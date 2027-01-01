@@ -5,6 +5,7 @@ import com.hotelreservation.domain.Reservation;
 import com.hotelreservation.domain.Room;
 import com.hotelreservation.domain.RoomInventory;
 import com.hotelreservation.domain.enums.ReservationStatus;
+import com.hotelreservation.domain.enums.RoomStatus;
 import com.hotelreservation.dto.reservation.ReservationRequest;
 import com.hotelreservation.dto.reservation.ReservationResponse;
 import com.hotelreservation.event.EventPublisher;
@@ -101,7 +102,7 @@ public class ReservationService {
      * live inside it. No lock or DB connection is held while the gateway works.
      */
     public ReservationResponse book(ReservationRequest req, Long customerId, String idempotencyKey) {
-        validateDates(req.checkIn(), req.checkOut());
+        SearchService.validateStay(req.checkIn(), req.checkOut());
         validateKey(idempotencyKey);
         Optional<ReservationResponse> earlier = findEarlierAttempt(req, customerId, idempotencyKey);
         if (earlier.isPresent()) return earlier.get();
@@ -178,8 +179,9 @@ public class ReservationService {
      * Must run inside a transaction (see book()).
      */
     private Reservation reserveInventory(ReservationRequest req, Long customerId, String idempotencyKey) {
-        Room room = roomRepository.findById(req.roomId())
+        Room room = roomRepository.findWithHotelById(req.roomId())
                 .orElseThrow(() -> new ResourceNotFoundException("Room not found: " + req.roomId()));
+        requireBookable(room, req.guests());
 
         List<LocalDate> stayDates = datesBetween(req.checkIn(), req.checkOut());
 
@@ -289,9 +291,13 @@ public class ReservationService {
         return rows;
     }
 
-    private void validateDates(LocalDate checkIn, LocalDate checkOut) {
-        if (!checkOut.isAfter(checkIn)) {
-            throw new RoomUnavailableException("check-out must be after check-in");
+    /** The same rules search applies; clients may book without searching. */
+    private void requireBookable(Room room, int guests) {
+        if (room.getStatus() != RoomStatus.AVAILABLE || !room.getHotel().isActive()) {
+            throw new RoomUnavailableException("This room can't be booked at the moment");
+        }
+        if (guests > room.getCapacity()) {
+            throw new BusinessException("This room sleeps at most " + room.getCapacity(), HttpStatus.BAD_REQUEST);
         }
     }
 
