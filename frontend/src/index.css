@@ -1,0 +1,38 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --color-navy-50: #f1f5fb;
+  --color-navy-100: #dfe8f5;
+  --color-navy-200: #c0d1ea;
+  --color-navy-600: #2a5596;
+  --color-navy-700: #1d4079;
+  --color-navy-800: #12305f;
+  --color-navy-900: #0b2347;
+  --color-navy-950: #071730;
+}
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-800 antialiased;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-orange-500;
+  }
+  main:focus {
+    outline: none; /* focused by script after navigation, for screen readers */
+  }
+  dialog::backdrop {
+    background: rgb(7 23 48 / 0.55);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+}

@@ -1,0 +1,7 @@
+node_modules
+dist
+dist-*
+e2e
+docs
+test-results
+playwright-report

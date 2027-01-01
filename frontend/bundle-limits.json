@@ -1,0 +1,11 @@
+{
+  "index.html": 117,
+  "src/search/HomePage.tsx": 127,
+  "src/search/SearchPage.tsx": 130,
+  "src/hotel/HotelPage.tsx": 128,
+  "src/session/LoginPage.tsx": 119,
+  "src/session/RegisterPage.tsx": 119,
+  "src/trips/TripsPage.tsx": 125,
+  "src/app/ComingSoon.tsx": 117,
+  "src/ui/StayCalendar.tsx": 140
+}

@@ -1,0 +1,93 @@
+import AxeBuilder from '@axe-core/playwright'
+import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+
+export const PASSWORD = 'matkhau-e2e'
+
+interface Fixtures {
+  /** Fails the test on errors nobody would see, such as a script blocked by the security policy. */
+  noSurprises: undefined
+  /** The email of a new customer, signed in. */
+  customer: string
+}
+
+export const test = base.extend<Fixtures>({
+  noSurprises: [
+    async ({ context }, use) => {
+      const surprises: string[] = []
+      context.on('weberror', (e) => surprises.push(String(e.error())))
+      context.on('console', (m) => {
+        // The browser logs every 4xx answer; tests provoke those on purpose.
+        if (m.type() === 'error' && !m.text().startsWith('Failed to load resource')) surprises.push(m.text())
+      })
+      await use(undefined)
+      expect(surprises).toEqual([])
+    },
+    { auto: true },
+  ],
+  customer: async ({ page }, use) => {
+    const email = `e2e-${randomUUID()}@example.com`
+    await page.goto('/register')
+    await page.getByLabel('Full name').fill('E2E Guest')
+    await page.getByLabel('Email').fill(email)
+    await page.getByLabel('Password').fill(PASSWORD)
+    await page.getByRole('button', { name: 'Create account' }).click()
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible()
+    await use(email)
+  },
+})
+export { expect }
+
+export async function signIn(page: Page, email: string, password = 'password123') {
+  await page.goto('/sign-in')
+  await page.getByLabel('Email').fill(email)
+  await page.getByLabel('Password').fill(password)
+  await page.getByRole('button', { name: 'Sign in' }).click()
+}
+
+export async function expectAccessible(page: Page) {
+  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))))
+  const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()
+  expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+}
+
+/** Makes the server reject the access token, as it does after 15 minutes, in every tab loaded after this. */
+export async function spoilAccessToken(page: Page) {
+  await page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('hotel', 1)
+      request.onsuccess = () => resolve(request.result)
+      request.onerror = () => reject(new Error('cannot open'))
+    })
+    await new Promise<void>((resolve, reject) => {
+      const transaction = db.transaction('session', 'readwrite')
+      const store = transaction.objectStore('session')
+      const read = store.get('tokens')
+      read.onsuccess = () => {
+        const tokens = read.result as { accessToken: string; refreshToken: string }
+        store.put({ ...tokens, accessToken: tokens.accessToken.replace(/\.[^.]+$/, '.spoiled') }, 'tokens')
+      }
+      transaction.oncomplete = () => resolve()
+      transaction.onabort = () => reject(new Error('cannot write'))
+    })
+    db.close()
+  })
+}
+
+/** Lets matching requests go only once "count" of them are waiting, so that they fail at the same moment. */
+export async function sendTogether(context: BrowserContext, url: string, count: number) {
+  const waiting: (() => void)[] = []
+  let open = false
+  await context.route(url, async (route) => {
+    if (!open) {
+      await new Promise<void>((go) => {
+        waiting.push(go)
+        if (waiting.length === count) {
+          open = true
+          waiting.forEach((resume) => resume())
+        }
+      })
+    }
+    await route.continue()
+  })
+}

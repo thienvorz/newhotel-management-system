@@ -1,0 +1,50 @@
+import { createBrowserRouter, Link, useRouteError } from 'react-router'
+import { buttonClass, Button, Notice } from '../ui/controls.tsx'
+import { Layout } from './Layout.tsx'
+import { RequireRole } from './RequireRole.tsx'
+
+function PageError() {
+  console.error(useRouteError())
+  return (
+    <Notice wholePage title="This page has a problem" action={<Button onClick={() => window.location.reload()}>Reload the page</Button>}>
+      Please reload it. If that does not help, try again in a few minutes.
+    </Notice>
+  )
+}
+
+const NotFound = () => (
+  <Notice wholePage title="Page not found" action={<Link to="/" className={buttonClass()}>Go to the home page</Link>} />
+)
+
+/** Each page is its own file, downloaded when first visited. */
+export const router = createBrowserRouter([
+  {
+    element: <Layout />,
+    HydrateFallback: () => null,
+    children: [
+      {
+        errorElement: <PageError />,
+        children: [
+          { index: true, lazy: () => import('../search/HomePage.tsx') },
+          { path: 'hotels', lazy: () => import('../search/SearchPage.tsx') },
+          { path: 'hotels/:id', lazy: () => import('../hotel/HotelPage.tsx') },
+          { path: 'sign-in', lazy: () => import('../session/LoginPage.tsx') },
+          { path: 'register', lazy: () => import('../session/RegisterPage.tsx') },
+          {
+            element: <RequireRole roles={['CUSTOMER']} />,
+            children: [{ path: 'my-bookings', lazy: () => import('../trips/TripsPage.tsx') }],
+          },
+          {
+            element: <RequireRole roles={['HOTEL_MANAGER', 'ADMIN']} />,
+            children: [{ path: 'manage', lazy: () => import('./ComingSoon.tsx') }],
+          },
+          {
+            element: <RequireRole roles={['ADMIN']} />,
+            children: [{ path: 'admin', lazy: () => import('./ComingSoon.tsx') }],
+          },
+          { path: '*', element: <NotFound /> },
+        ],
+      },
+    ],
+  },
+])
