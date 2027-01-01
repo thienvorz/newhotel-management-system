@@ -40,16 +40,17 @@ public class RoomService {
         return roomMapper.toResponse(roomRepository.save(room));
     }
 
-    /** Existing reservations keep the price they were made at. */
+    /** Existing reservations keep the price they were made at. Refused if the room has changed meanwhile, see HotelService.update. */
     @Transactional
     public RoomResponse update(Long hotelId, Long roomId, RoomRequest req) {
         Room room = findManagedRoom(hotelId, roomId);
+        HotelService.requireVersion(req.version(), room.getVersion());
         room.setRoomNumber(req.roomNumber());
         room.setRoomType(req.roomType());
         room.setCapacity(req.capacity());
         room.setPrice(req.price());
         room.setFeatures(req.features());
-        return roomMapper.toResponse(room);
+        return roomMapper.toResponse(roomRepository.saveAndFlush(room)); // the version is raised by the flush
     }
 
     /** Taking a room out of use stops new bookings; existing ones stay and are the manager's to sort out. */
@@ -57,7 +58,7 @@ public class RoomService {
     public RoomResponse setStatus(Long hotelId, Long roomId, RoomStatus status) {
         Room room = findManagedRoom(hotelId, roomId);
         room.setStatus(status);
-        return roomMapper.toResponse(room);
+        return roomMapper.toResponse(roomRepository.saveAndFlush(room));
     }
 
     private Room findManagedRoom(Long hotelId, Long roomId) {

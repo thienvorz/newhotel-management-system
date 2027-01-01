@@ -43,3 +43,7 @@ export function firstCheckIn(now = new Date()): Day {
 
 const format = new Intl.DateTimeFormat('en-US', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 export const formatDay = (day: Day): string => format.format(toNumber(day) * DAY_MS)
+
+const timeFormat = new Intl.DateTimeFormat('en-US', { timeStyle: 'short', timeZone: 'UTC' })
+/** "14:00" becomes "2:00 PM". A time on the hotel's clock, so it is not converted. */
+export const formatTime = (time: string): string => timeFormat.format(new Date(`1970-01-01T${time}Z`)).replace(/\s/g, ' ')

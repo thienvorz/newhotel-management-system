@@ -1,6 +1,7 @@
 package com.hotelreservation.repository;
 
 import com.hotelreservation.dto.PageResponse;
+import com.hotelreservation.dto.hotel.PhotoResponse;
 import com.hotelreservation.dto.search.HotelSearchRequest;
 import com.hotelreservation.dto.search.HotelSearchResult;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /** Availability search in SQL: always three queries, however many hotels are on the page. */
 @Repository
@@ -42,12 +44,12 @@ public class HotelSearchRepository {
                 : findHotels(c, 0, 1, order).stream().findFirst().map(Row::total).orElse(0L); // past the last page
 
         List<Long> ids = rows.stream().map(Row::id).toList();
-        Map<Long, Set<String>> images = childrenOf(ids, "SELECT hotel_id, url FROM hotel_images WHERE hotel_id IN (:ids)", String.class);
-        Map<Long, Set<Long>> amenities = childrenOf(ids, "SELECT hotel_id, amenity_id FROM hotel_amenities WHERE hotel_id IN (:ids)", Long.class);
+        Map<Long, PhotoResponse> covers = coversOf(ids);
+        Map<Long, Set<Long>> amenities = amenitiesOf(ids);
 
         List<HotelSearchResult> content = rows.stream().map(r -> new HotelSearchResult(
                 r.id(), r.name(), r.description(), r.city(), r.address(), r.starRating(),
-                images.getOrDefault(r.id(), Set.of()), amenities.getOrDefault(r.id(), Set.of()),
+                covers.get(r.id()), amenities.getOrDefault(r.id(), Set.of()),
                 r.fromPrice(), r.availableRooms())).toList();
         int totalPages = (int) ((total + size - 1) / size);
         return new PageResponse<>(content, page, size, total, totalPages, page + 1 >= totalPages);
@@ -106,11 +108,23 @@ public class HotelSearchRepository {
                 rs.getBigDecimal("from_price"), rs.getInt("rooms"), rs.getLong("total")));
     }
 
-    private <T> Map<Long, Set<T>> childrenOf(List<Long> hotelIds, String sql, Class<T> type) {
-        Map<Long, Set<T>> byHotel = new HashMap<>();
+    private Map<Long, PhotoResponse> coversOf(List<Long> hotelIds) {
+        Map<Long, PhotoResponse> byHotel = new HashMap<>();
         if (!hotelIds.isEmpty()) {
-            jdbc.query(sql, Map.of("ids", hotelIds), rs -> {
-                byHotel.computeIfAbsent(rs.getLong(1), id -> new HashSet<>()).add(rs.getObject(2, type));
+            jdbc.query("""
+                    SELECT DISTINCT ON (hotel_id) hotel_id, image_id, width, height FROM hotel_photos
+                    WHERE hotel_id IN (:ids) ORDER BY hotel_id, position""", Map.of("ids", hotelIds), rs -> {
+                byHotel.put(rs.getLong(1), PhotoResponse.of(rs.getObject(2, UUID.class), rs.getInt(3), rs.getInt(4)));
+            });
+        }
+        return byHotel;
+    }
+
+    private Map<Long, Set<Long>> amenitiesOf(List<Long> hotelIds) {
+        Map<Long, Set<Long>> byHotel = new HashMap<>();
+        if (!hotelIds.isEmpty()) {
+            jdbc.query("SELECT hotel_id, amenity_id FROM hotel_amenities WHERE hotel_id IN (:ids)", Map.of("ids", hotelIds), rs -> {
+                byHotel.computeIfAbsent(rs.getLong(1), id -> new HashSet<>()).add(rs.getLong(2));
             });
         }
         return byHotel;

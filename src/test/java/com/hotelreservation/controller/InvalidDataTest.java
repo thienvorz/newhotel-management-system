@@ -51,7 +51,7 @@ class InvalidDataTest extends AbstractIntegrationTest {
     @Test
     void unknownAmenityIsRejectedOnCreateAndUpdate() throws Exception {
         String body = """
-                {"name":"n","city":"c","starRating":1,"amenityIds":[1,999999]}""";
+                {"name":"n","city":"c","starRating":1,"amenityIds":[1,999999],"version":0}""";
         send(POST, "/api/v1/hotels", body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Unknown amenity"));
         send(PUT, hotel, body).andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Unknown amenity"));
     }
@@ -63,18 +63,12 @@ class InvalidDataTest extends AbstractIntegrationTest {
         send(POST, hotel + "/rooms", room("102", "100000000")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.price").exists());
         send(PUT, hotel, """
-                {"name":"%s","city":"%s","address":"%s","starRating":1}""".formatted("n".repeat(256), "c".repeat(129), "a".repeat(513)))
+                {"name":"%s","city":"%s","address":"%s","starRating":1,"phone":"call me","checkInTime":"24:00","checkOutTime":"noon","houseRules":"%s"}"""
+                .formatted("n".repeat(256), "c".repeat(129), "a".repeat(513), "r".repeat(5001)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.fieldErrors.length()").value(3));
+                .andExpect(jsonPath("$.fieldErrors.length()").value(7));
         register("long@test.com", "x".repeat(256)).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.fieldErrors.fullName").exists());
-    }
-
-    @Test
-    void imagesMustBeWebAddresses() throws Exception {
-        send(POST, hotel + "/images?url=javascript:alert(1)", null).andExpect(status().isBadRequest());
-        send(POST, hotel + "/images?url=https://img.test/" + "x".repeat(1024), null).andExpect(status().isBadRequest());
-        send(POST, hotel + "/images?url=https://img.test/a.png", null).andExpect(status().isAccepted());
     }
 
     @Test

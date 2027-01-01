@@ -54,7 +54,8 @@ public class SearchService {
         Order order = orderOf(pageable.getSort());
 
         if (!cacheEnabled) return searchRepository.search(criteria, page, size, order);
-        String key = "search:v1:%s:%d:%d:%s".formatted(order, page, size, criteria);
+        // The number belongs to the structure of the result: entries of another one are never read.
+        String key = "search:v2:%s:%d:%d:%s".formatted(order, page, size, criteria);
         return cache.get(key, RESULT, freshFor, keepFor, () -> searchRepository.search(criteria, page, size, order));
     }
 

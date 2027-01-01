@@ -8,7 +8,8 @@ erDiagram
     USERS ||--o{ HOTELS : manages
     USERS ||--o{ RESERVATIONS : books
     HOTELS ||--o{ ROOMS : contains
-    HOTELS ||--o{ HOTEL_IMAGES : has
+    HOTELS ||--o{ HOTEL_PHOTOS : "shows in order"
+    IMAGES ||--o| HOTEL_PHOTOS : "stored as"
     HOTELS }o--o{ AMENITIES : offers
     ROOMS ||--o{ ROOM_INVENTORY : "has daily"
     ROOMS ||--o{ RESERVATIONS : "booked as"
@@ -40,6 +41,19 @@ erDiagram
         int star_rating
         bigint manager_id FK
         boolean active
+        string phone
+        string check_in_time
+        string check_out_time
+        text house_rules
+        bigint version
+        bigint photos_version
+    }
+    HOTEL_PHOTOS {
+        uuid image_id PK "also FK"
+        bigint hotel_id FK
+        int position
+        int width
+        int height
     }
     ROOMS {
         bigint id PK

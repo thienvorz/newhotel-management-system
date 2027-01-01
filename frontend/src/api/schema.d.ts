@@ -588,6 +588,165 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hotels/{hotelId}/photos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a photo at the end: JPEG, PNG or WebP, at most 10 MB
+         * @description One per request, so that a bad photo doesn't affect others. 409 if the hotel has 20 already.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    hotelId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        file: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["HotelPhotosResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hotels/{hotelId}/photos/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the order; the first photo is the cover
+         * @description 409 if the photos have changed since the given version.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    hotelId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PhotoOrderRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["HotelPhotosResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hotels/{hotelId}/photos/{photoId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a photo */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    hotelId: number;
+                    photoId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["HotelPhotosResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hotels/{hotelId}/rooms": {
         parameters: {
             query?: never;
@@ -814,6 +973,10 @@ export interface paths {
                 };
             };
         };
+        /**
+         * Change a hotel
+         * @description 409 if it has changed since the given version.
+         */
         put: {
             parameters: {
                 query?: never;
@@ -850,6 +1013,7 @@ export interface paths {
             };
         };
         post?: never;
+        /** Close a hotel; its reservations stay as they are */
         delete: {
             parameters: {
                 query?: never;
@@ -884,52 +1048,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/hotels/{id}/images": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: {
-            parameters: {
-                query: {
-                    url: string;
-                };
-                header?: never;
-                path: {
-                    id: number;
-                };
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description OK */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                /** @description Error */
-                default: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["ApiError"];
-                    };
-                };
-            };
-        };
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/images/{id}/{width}.jpg": {
         parameters: {
             query?: never;
@@ -937,7 +1055,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A photo in one of its widths; profile photos have 96 and 256 */
+        /** A photo in one of its widths; profile photos have 96 and 256, hotel photos say theirs */
         get: {
             parameters: {
                 query?: never;
@@ -985,10 +1103,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Hotels you manage */
+        /** Hotels you manage, either the open or the closed ones */
         get: {
             parameters: {
                 query?: {
+                    closed?: boolean;
                     page?: number;
                     size?: number;
                 };
@@ -1005,6 +1124,53 @@ export interface paths {
                     };
                     content: {
                         "*/*": components["schemas"]["PageResponseHotelResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manager/hotels/{hotelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A hotel you manage, open or closed, as it is right now */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    hotelId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["HotelResponse"];
                     };
                 };
                 /** @description Error */
@@ -1208,6 +1374,56 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manager/hotels/{hotelId}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a closed hotel again
+         * @description Flash sales that are not over go on selling.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    hotelId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["HotelResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1922,14 +2138,25 @@ export interface components {
             /** Format: date */
             to: string;
         };
+        HotelPhotosResponse: {
+            photos: components["schemas"]["PhotoResponse"][];
+            /** Format: int64 */
+            version: number;
+        };
         HotelRequest: {
             address?: string;
             amenityIds?: number[];
+            checkInTime?: string;
+            checkOutTime?: string;
             city: string;
             description?: string;
+            houseRules?: string;
             name: string;
+            phone?: string;
             /** Format: int32 */
             starRating?: number;
+            /** Format: int64 */
+            version?: number;
         };
         HotelReservationResponse: {
             /** Format: date */
@@ -1953,14 +2180,22 @@ export interface components {
             active: boolean;
             address: string | null;
             amenityIds: number[];
+            checkInTime: string | null;
+            checkOutTime: string | null;
             city: string;
             description: string | null;
+            houseRules: string | null;
             /** Format: int64 */
             id: number;
-            imageUrls: string[];
             name: string;
+            phone: string | null;
+            photos: components["schemas"]["PhotoResponse"][];
+            /** Format: int64 */
+            photosVersion: number;
             /** Format: int32 */
             starRating: number;
+            /** Format: int64 */
+            version: number;
         };
         HotelSearchRequest: {
             amenityIds?: number[];
@@ -1984,11 +2219,11 @@ export interface components {
             /** Format: int32 */
             availableRooms: number;
             city: string;
+            coverPhoto: components["schemas"]["PhotoResponse"] | null;
             description: string | null;
             fromPrice: number;
             /** Format: int64 */
             id: number;
-            imageUrls: string[];
             name: string;
             /** Format: int32 */
             starRating: number;
@@ -2054,6 +2289,20 @@ export interface components {
             /** Format: int32 */
             totalPages: number;
         };
+        PhotoOrderRequest: {
+            photoIds: string[];
+            /** Format: int64 */
+            version: number;
+        };
+        PhotoResponse: {
+            /** Format: int32 */
+            height: number;
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            width: number;
+            widths: number[];
+        };
         QueueStatus: {
             /** Format: int64 */
             ahead?: number;
@@ -2117,6 +2366,8 @@ export interface components {
             roomNumber: string;
             /** @enum {string} */
             roomType: "STANDARD" | "DELUXE" | "PREMIUM" | "SUITE";
+            /** Format: int64 */
+            version?: number;
         };
         RoomResponse: {
             /** Format: int32 */
@@ -2132,6 +2383,8 @@ export interface components {
             roomType: "STANDARD" | "DELUXE" | "PREMIUM" | "SUITE";
             /** @enum {string} */
             status: "AVAILABLE" | "MAINTENANCE" | "OUT_OF_SERVICE";
+            /** Format: int64 */
+            version: number;
         };
         RoomStatusRequest: {
             /** @enum {string} */

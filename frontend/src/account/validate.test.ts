@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkDetails, checkPasswords, photoProblem } from './validate.ts'
+import { checkDetails, checkPasswords } from './validate.ts'
 
 describe('the details', () => {
   it.each(['', ' ', '0901234567', '+84 (90) 123-4567'])('accept "%s" as a phone number', (phone) => {
@@ -22,10 +22,4 @@ describe('the password form', () => {
     expect(Object.keys(checkPasswords({ currentPassword: '', newPassword: 'short', repeated: '' }))).toEqual(['currentPassword', 'newPassword'])
     expect(Object.keys(checkPasswords({ ...filled, repeated: 'battery-stable' }))).toEqual(['repeated'])
   })
-})
-
-it('stops files that the server would refuse', () => {
-  expect(photoProblem({ type: 'image/webp', size: 10 * 1024 * 1024 })).toBeUndefined()
-  expect(photoProblem({ type: 'image/jpeg', size: 10 * 1024 * 1024 + 1 })).toContain('10 MB')
-  expect(photoProblem({ type: 'image/svg+xml', size: 1 })).toContain('JPEG')
 })

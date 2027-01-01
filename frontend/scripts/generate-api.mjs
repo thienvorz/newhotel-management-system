@@ -12,8 +12,8 @@ const base = process.argv[2] ?? process.env.API_URL ?? 'http://127.0.0.1:8080'
 
 /** Nullable columns in the database, and fields the backend omits when empty. */
 const NULLABLE = {
-  HotelResponse: ['description', 'address'],
-  HotelSearchResult: ['description', 'address'],
+  HotelResponse: ['description', 'address', 'phone', 'checkInTime', 'checkOutTime', 'houseRules'],
+  HotelSearchResult: ['description', 'address', 'coverPhoto'],
   RoomResponse: ['features'],
   ReservationResponse: ['expiresAt'],
   MyProfile: ['phone', 'photoId'],
@@ -61,7 +61,8 @@ for (const [name, fields] of Object.entries(NULLABLE)) {
   for (const field of fields) {
     const property = schemas[name]?.properties?.[field]
     if (!property) throw new Error(`${name}.${field} is gone, update NULLABLE`)
-    property.type = [property.type, 'null']
+    if (property.$ref) schemas[name].properties[field] = { anyOf: [property, { type: 'null' }] }
+    else property.type = [property.type, 'null']
   }
 }
 delete schemas.Pageable

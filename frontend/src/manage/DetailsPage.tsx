@@ -2,21 +2,36 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { api, unwrap } from '../api/client.ts'
 import { describe } from '../api/failure.ts'
+import { formatTime } from '../lib/dates.ts'
 import { AMENITIES } from '../lib/labels.ts'
 import { Button } from '../ui/controls.tsx'
 import { Message, type Said } from '../ui/Message.tsx'
 import { CloseHotel } from './CloseHotel.tsx'
-import { saveOver, withMyChanges } from './edits.ts'
+import { saveFrom, withMyChanges, type Versioned } from './edits.ts'
 import { hotelErrors, hotelForm, hotelRequest, tidyHotel, type Hotel, type HotelForm } from './forms.ts'
 import { HotelFields } from './HotelFields.tsx'
 import { ClosedNotice, HotelFrame } from './HotelFrame.tsx'
 import { Photos } from './Photos.tsx'
-import { readHotel, TIMEOUT_MS } from './queries.ts'
+import { readHotel, refreshHotel, TIMEOUT_MS } from './queries.ts'
 import { SomeoneElse } from './SomeoneElse.tsx'
 
-const LABELS: Record<keyof HotelForm, string> = { name: 'Hotel name', city: 'City', address: 'Address', description: 'Description', starRating: 'Stars', amenityIds: 'Amenities' }
-const show = (_: keyof HotelForm, value: string | readonly number[]) =>
-  typeof value === 'string' ? value : value.map((id) => AMENITIES.get(id) ?? `#${id}`).join(', ')
+const LABELS: Record<keyof HotelForm, string> = {
+  name: 'Hotel name',
+  city: 'City',
+  address: 'Address',
+  description: 'Description',
+  starRating: 'Stars',
+  phone: 'Phone number',
+  checkInTime: 'Check-in from',
+  checkOutTime: 'Check-out until',
+  houseRules: 'House rules',
+  amenityIds: 'Amenities',
+}
+const show = (field: keyof HotelForm, value: string | readonly number[]) => {
+  if (typeof value !== 'string') return value.map((id) => AMENITIES.get(id) ?? `#${id}`).join(', ')
+  return value && (field === 'checkInTime' || field === 'checkOutTime') ? formatTime(value) : value
+}
+const versioned = (hotel: Hotel): Versioned<HotelForm> => ({ form: hotelForm(hotel), version: hotel.version })
 
 export const Component = () => (
   <HotelFrame tab="Details">
@@ -34,31 +49,34 @@ export const Component = () => (
   </HotelFrame>
 )
 
-/** Keeps its own copy from when it was opened, to notice if someone else saves in the meantime. */
+/** Keeps its own copy from when it was opened, so that someone else's changes don't turn up in a form being filled in. */
 function EditHotel({ hotel }: { hotel: Hotel }) {
   const queryClient = useQueryClient()
-  const [base, setBase] = useState(() => hotelForm(hotel))
-  const [form, setForm] = useState(base)
+  const [base, setBase] = useState(() => versioned(hotel))
+  const [form, setForm] = useState(base.form)
   const [checked, setChecked] = useState(false)
   const [said, setSaid] = useState<Said | null>(null)
   const errors = checked ? hotelErrors(form) : {}
 
   const save = useMutation({
-    mutationFn: (wanted: { base: HotelForm; form: HotelForm }) =>
-      saveOver(
+    mutationFn: (wanted: { base: Versioned<HotelForm>; form: HotelForm }) =>
+      saveFrom(
         wanted.base,
         tidyHotel(wanted.form),
-        async () => hotelForm(await readHotel(hotel.id)),
-        (body) => unwrap(api.PUT('/api/v1/hotels/{id}', { params: { path: { id: hotel.id } }, body: hotelRequest(body), signal: AbortSignal.timeout(TIMEOUT_MS) })),
+        async () => versioned(await readHotel(hotel.id)),
+        async (form, version) => {
+          const params = { path: { id: hotel.id } }
+          const saved = await unwrap(api.PUT('/api/v1/hotels/{id}', { params, body: { ...hotelRequest(form), version }, signal: AbortSignal.timeout(TIMEOUT_MS) }))
+          return saved.version
+        },
       ),
     onMutate: () => setSaid(null),
     onSuccess: (result, wanted) => {
       if (result.kind === 'changed') return
-      setBase(tidyHotel(wanted.form))
+      setBase({ form: tidyHotel(wanted.form), version: result.version })
       setForm(tidyHotel(wanted.form))
       setSaid({ text: 'Your changes have been saved.' })
-      void queryClient.invalidateQueries({ queryKey: ['manage'] })
-      void queryClient.invalidateQueries({ queryKey: ['hotels', hotel.id] })
+      void refreshHotel(queryClient, hotel.id)
     },
   })
   const theirs = save.data?.kind === 'changed' ? save.data.theirs : null
@@ -83,21 +101,21 @@ function EditHotel({ hotel }: { hotel: Hotel }) {
       />
       {theirs && (
         <SomeoneElse
-          base={base}
+          base={base.form}
           mine={tidyHotel(form)}
-          theirs={theirs}
+          theirs={theirs.form}
           labels={LABELS}
           show={show}
           busy={save.isPending}
           onKeepBoth={() => {
-            const both = withMyChanges(base, tidyHotel(form), theirs)
+            const both = withMyChanges(base.form, tidyHotel(form), theirs.form)
             setBase(theirs)
             setForm(both)
             save.mutate({ base: theirs, form: both })
           }}
           onTakeTheirs={() => {
             setBase(theirs)
-            setForm(theirs)
+            setForm(theirs.form)
             save.reset()
           }}
         />

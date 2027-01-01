@@ -5,6 +5,7 @@ import com.hotelreservation.domain.enums.RoomType;
 
 import java.math.BigDecimal;
 
+/** @param version to be sent back when changing the room */
 public record RoomResponse(
         Long id,
         Long hotelId,
@@ -13,5 +14,6 @@ public record RoomResponse(
         int capacity,
         BigDecimal price,
         RoomStatus status,
-        String features
+        String features,
+        long version
 ) {}

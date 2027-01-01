@@ -118,7 +118,12 @@ Managers reach only their own hotels, admins all of them.
 
 | Endpoint | Purpose |
 |----------|---------|
-| `GET /manager/hotels` | Hotels you manage |
+| `GET /manager/hotels` | Hotels you manage; with `closed=true` those that are closed |
+| `GET /manager/hotels/{id}` | One of them, open or closed, never from the cache |
+| `PUT /hotels/{id}` | Change its details: phone number, check-in and check-out time and house rules are optional |
+| `DELETE /hotels/{id}`, `POST /manager/hotels/{id}/reopen` | Close it, or open it again. Its bookings stay, and a flash sale that has not ended goes on |
+| `POST /hotels/{id}/photos`, `DELETE /hotels/{id}/photos/{photoId}` | Add a photo, at most 20 per hotel, or remove one |
+| `PUT /hotels/{id}/photos/order` | Put the photos in order; the first is the cover, which the search shows |
 | `PUT /hotels/{id}/rooms/{roomId}` | Change a room; reservations already made keep their price |
 | `PUT /hotels/{id}/rooms/{roomId}/status` | `MAINTENANCE` or `OUT_OF_SERVICE` stops new bookings, `AVAILABLE` resumes them |
 | `GET /manager/hotels/{id}/reservations` | Stays in a period (`from`, `to`, `status`), today by default |
@@ -127,6 +132,10 @@ Managers reach only their own hotels, admins all of them.
 | `POST /manager/hotels/{id}/flash-sales` | Put rooms on flash sale; refused if any of them is booked in that period |
 | `GET /manager/hotels/{id}/flash-sales` | The hotel's sales and rooms left |
 | `DELETE /manager/hotels/{id}/flash-sales/{saleId}` | End a sale now; rooms already bought stay bought |
+
+**Nobody overwrites anybody.** Hotels, rooms and the order of photos have a version. A change names the one it started from and gets `409` if someone has saved since. Two saves at the same moment are told apart too, by Hibernate's `@Version` for hotels and rooms and by a row lock for photos. Photos have a version of their own, so adding one doesn't get in the way of someone editing the house rules.
+
+**The limit of 20 photos holds for uploads at the same time**: each one locks the hotel's row before it counts. Every photo is a request of its own, so one that is refused doesn't affect the others.
 
 A partial unique index allows one checked-in reservation per room, so two guests can't be given the same room even if the desk clicks twice at once.
 
@@ -150,14 +159,16 @@ A partial unique index allows one checked-in reservation per room, so two guests
 |----------|---------|
 | `GET /me`, `PUT /me` | Name and phone number |
 | `PUT /me/photo`, `DELETE /me/photo` | Upload (JPEG, PNG or WebP, at most 10 MB) or remove the photo |
-| `GET /images/{id}/{width}.jpg` | A photo; profile photos are 96 and 256 pixels wide |
+| `GET /images/{id}/{width}.jpg` | A photo in one of its widths |
+
+Profile photos are cut to a square, 96 and 256 pixels wide. Hotel photos keep their proportions and are stored 480, 960 and at most 1600 pixels wide; small ones are never enlarged. The API names the widths of each, so that the browser picks the file that fits the screen (`srcset`).
 
 - **Uploads are not trusted**: the content decides the type, not the name. Photos over 50 megapixels are refused from the header alone, because a few kilobytes can claim to hold gigabytes of pixels.
 - **Only pixels are kept**: each photo is drawn anew as JPEG, turned upright first. GPS position, camera data and anything hidden in the file are gone.
 - **Memory is shared by pixels**: large photos are decoded with pixels skipped, and all decoding at one moment shares a budget of 50 megapixels per instance.
 - **Any instance serves any photo**: they are in object storage, not on a local disk. The bucket stays private.
 - **Cached forever**: a new photo gets a new id, so browsers never ask twice.
-- **Nothing is left behind**: a photo is recorded in the database before it is stored. An hourly job deletes those older than an hour that no user refers to.
+- **Nothing is left behind**: a photo is recorded in the database before it is stored. An hourly job deletes those older than an hour that no user and no hotel refers to.
 - **If the storage is down**, photos fail with a `503` and everything else goes on.
 
 Any S3 service works: set `IMAGE_STORAGE_ENDPOINT`, `IMAGE_STORAGE_REGION`, `IMAGE_STORAGE_ACCESS_KEY`, `IMAGE_STORAGE_SECRET_KEY` and `IMAGE_STORAGE_BUCKET`.
@@ -166,7 +177,7 @@ Any S3 service works: set `IMAGE_STORAGE_ENDPOINT`, `IMAGE_STORAGE_REGION`, `IMA
 
 ## Availability search and caching
 
-`POST /hotels/search` returns only hotels with a room free on every night of the stay, with the lowest price and room count. One SQL query finds and pages the hotels, two more load images and amenities, however many hotels are on the page.
+`POST /hotels/search` returns only hotels with a room free on every night of the stay, with the lowest price and room count. One SQL query finds and pages the hotels, two more load cover photos and amenities, however many hotels are on the page.
 
 Results are cached in Redis by `StampedeSafeCache`:
 
@@ -176,6 +187,8 @@ Results are cached in Redis by `StampedeSafeCache`:
 - **Redis down**: requests go straight to the database
 
 A search may therefore show a room that was just taken. That is a deliberate trade-off: booking never reads the cache and always checks the inventory rows.
+
+The keys carry a version number, raised whenever the cached content changes shape. So entries written by the previous release are left to expire instead of being read by code that doesn't understand them.
 
 ---
 
@@ -264,7 +277,7 @@ mvn test
 ```
 
 - **Unit**: `ImageProcessorTest`, `JwtServiceTest`, `PaymentGatewayFactoryTest`
-- **Integration**: `ProfileTest`, `FlashSaleTest`, `ManagerApiTest`, `AuthSecurityTest`, `ActuatorExposureTest`, `InvalidDataTest`, `RedisOutageTest`, `AdminDashboardTest`, `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres, Redis and S3 storage)
+- **Integration**: `HotelInfoTest`, `HotelPhotosTest`, `ProfileTest`, `FlashSaleTest`, `ManagerApiTest`, `AuthSecurityTest`, `ActuatorExposureTest`, `InvalidDataTest`, `RedisOutageTest`, `AdminDashboardTest`, `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres, Redis and S3 storage)
 - **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one gets the room, the rest are rejected as unavailable, and the database agrees
 - **Load**: k6 scenarios, how to run them and results in [`load-test/`](load-test/README.md)
 

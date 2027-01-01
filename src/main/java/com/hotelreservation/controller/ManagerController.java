@@ -41,11 +41,24 @@ public class ManagerController {
     private final FrontDeskService frontDeskService;
     private final FlashSaleService flashSaleService;
 
-    @Operation(summary = "Hotels you manage")
+    @Operation(summary = "Hotels you manage, either the open or the closed ones")
     @GetMapping
-    public ResponseEntity<PageResponse<HotelResponse>> hotels(@RequestParam(defaultValue = "0") @Min(0) int page,
+    public ResponseEntity<PageResponse<HotelResponse>> hotels(@RequestParam(defaultValue = "false") boolean closed,
+                                                              @RequestParam(defaultValue = "0") @Min(0) int page,
                                                               @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
-        return ResponseEntity.ok(hotelService.managed(page, size));
+        return ResponseEntity.ok(hotelService.managed(closed, page, size));
+    }
+
+    @Operation(summary = "A hotel you manage, open or closed, as it is right now")
+    @GetMapping("/{hotelId}")
+    public ResponseEntity<HotelResponse> hotel(@PathVariable Long hotelId) {
+        return ResponseEntity.ok(hotelService.getManaged(hotelId));
+    }
+
+    @Operation(summary = "Open a closed hotel again", description = "Flash sales that are not over go on selling.")
+    @PostMapping("/{hotelId}/reopen")
+    public ResponseEntity<HotelResponse> reopen(@PathVariable Long hotelId) {
+        return ResponseEntity.ok(hotelService.reopen(hotelId));
     }
 
     @Operation(summary = "Reservations of a hotel, by arrival date",

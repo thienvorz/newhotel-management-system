@@ -35,11 +35,14 @@ public class CacheConfig implements CachingConfigurer {
      * Redis caches default to JDK serialization, which fails on our DTO records; store JSON instead.
      * transactionAware() evicts after commit: evicting earlier lets a concurrent read put the old
      * value back. The TTL bounds what is left of that race, a read that began before the commit.
+     *
+     * The prefix holds the version of HotelResponse. While a new release is rolled out, instances
+     * with the old and the new structure then keep separate entries instead of reading each other's.
      */
     @Bean
     public RedisCacheManagerBuilderCustomizer hotelCacheAsJson() {
         return builder -> builder.transactionAware().withCacheConfiguration("hotels",
-                RedisCacheConfiguration.defaultCacheConfig().entryTtl(Duration.ofMinutes(10)).serializeValuesWith(
+                RedisCacheConfiguration.defaultCacheConfig().prefixCacheNameWith("v2:").entryTtl(Duration.ofMinutes(10)).serializeValuesWith(
                         SerializationPair.fromSerializer(new Jackson2JsonRedisSerializer<>(HotelResponse.class))));
     }
 }

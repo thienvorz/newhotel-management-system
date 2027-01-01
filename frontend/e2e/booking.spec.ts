@@ -48,7 +48,7 @@ const test = base.extend<{ hotel: Hotel; bookings: () => Promise<Booking[]> }>({
       id,
       name,
       rooms,
-      setPrice: async (price) => void (await call('PUT', `/${id}/rooms/${rooms[0].id}`, { ...details, roomNumber: '101', price })),
+      setPrice: async (price) => void (await call('PUT', `/${id}/rooms/${rooms[0].id}`, { ...details, roomNumber: '101', price, version: 0 })),
     })
   },
   /** What the server has, whatever the page says. */

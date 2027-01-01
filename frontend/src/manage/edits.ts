@@ -1,9 +1,17 @@
+import { isAnswer } from '../api/failure.ts'
+
 /*
- * The backend replaces a whole hotel or room on every save and does not notice that someone else
- * changed it in the meantime. So what the form started from is compared with what is there now.
+ * Every save names the version the form started from, and the backend refuses it if someone else has
+ * saved since. Then the manager sees what changed and decides.
  */
 type Value = string | readonly number[]
 export type Form<T> = { [K in keyof T]: Value }
+
+/** A form as it is on the server. */
+export interface Versioned<T> {
+  form: T
+  version: number
+}
 
 const same = (a: Value, b: Value) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -17,24 +25,29 @@ export function withMyChanges<T extends Form<T>>(base: T, mine: T, theirs: T): T
   return result
 }
 
-export type Saved<T> = { kind: 'saved' } | { kind: 'changed'; theirs: T }
+export type Saved<T> = { kind: 'saved'; version: number } | { kind: 'changed'; theirs: Versioned<T> }
 
 /**
- * Saves a form unless what it started from has changed since. Safe to repeat: if the answer to an
- * earlier attempt was lost, its result is recognised.
+ * Saves a form unless what it started from has changed. Safe to repeat: if the answer to an earlier
+ * attempt was lost, its result is recognised.
  *
- * Someone saving between our read and our write still goes unnoticed. Only the backend could prevent that.
+ * @param write returns the new version
  */
-export async function saveOver<T extends Form<T>>(base: T, mine: T, read: () => Promise<T>, write: (form: T) => Promise<unknown>): Promise<Saved<T>> {
-  const theirs = await read()
-  if (!changedFields(mine, theirs).length) return { kind: 'saved' }
-  if (changedFields(base, theirs).length) return { kind: 'changed', theirs }
+export async function saveFrom<T extends Form<T>>(
+  base: Versioned<T>,
+  mine: T,
+  read: () => Promise<Versioned<T>>,
+  write: (form: T, version: number) => Promise<number>,
+): Promise<Saved<T>> {
   try {
-    await write(mine)
+    return { kind: 'saved', version: await write(mine, base.version) }
   } catch (error) {
+    if (isAnswer(error) && error.status !== 409) throw error
     const now = await read().catch(() => null)
-    if (now && !changedFields(mine, now).length) return { kind: 'saved' }
-    throw error
+    if (!now || now.version === base.version) throw error // not saved, for another reason
+    if (!changedFields(mine, now.form).length) return { kind: 'saved', version: now.version }
+    if (changedFields(base.form, now.form).length) return { kind: 'changed', theirs: now }
+    // Only something that is not in the form has changed, such as the status of a room.
+    return saveFrom(now, mine, read, write)
   }
-  return { kind: 'saved' }
 }

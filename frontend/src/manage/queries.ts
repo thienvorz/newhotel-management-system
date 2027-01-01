@@ -1,4 +1,4 @@
-import { keepPreviousData, queryOptions } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, type QueryClient } from '@tanstack/react-query'
 import { api, unwrap } from '../api/client.ts'
 import { ApiFailure } from '../api/failure.ts'
 import type { components } from '../api/schema'
@@ -6,7 +6,7 @@ import { pageTime, serverOffset } from '../flash/clock.ts'
 import { timed } from '../flash/queries.ts'
 import { addDays, serverToday, type Day } from '../lib/dates.ts'
 import { MAX_DAYS, type BookingFilter } from './filter.ts'
-import { byRoomNumber, type Hotel } from './forms.ts'
+import { byRoomNumber } from './forms.ts'
 
 type Schemas = components['schemas']
 export type Booking = Schemas['HotelReservationResponse']
@@ -27,37 +27,25 @@ export const isMissing = (error: unknown) => error instanceof ApiFailure && erro
 
 /* All keys of a hotel start with ['manage', its id], so that one call refreshes everything about it. */
 
-export const hotelsQuery = (page: number) =>
+export const hotelsQuery = (page: number, closed: boolean) =>
   queryOptions({
-    queryKey: ['manage', 'hotels', page],
-    queryFn: ({ signal }) => unwrap(api.GET('/api/v1/manager/hotels', { params: { query: { page, size: 20 } }, signal })),
+    queryKey: ['manage', 'hotels', { page, closed }],
+    queryFn: ({ signal }) => unwrap(api.GET('/api/v1/manager/hotels', { params: { query: { page, size: 20, closed } }, signal })),
     placeholderData: keepPreviousData,
   })
 
+/** Without the closed ones. */
 export const allHotels = () =>
   everyOne((page) => unwrap(api.GET('/api/v1/manager/hotels', { params: { query: { page, size: 50 } }, signal: timeout() })))
 
-export const readHotel = (id: number, signal = timeout()) => unwrap(api.GET('/api/v1/hotels/{id}', { params: { path: { id } }, signal }))
+/** Open or closed, and always with the latest version, unlike what guests get, which the backend caches. 403 for those who don't manage it. */
+export const readHotel = (id: number, signal = timeout()) => unwrap(api.GET('/api/v1/manager/hotels/{hotelId}', { params: { path: { hotelId: id } }, signal }))
 
-/**
- * A hotel this account manages, or null if it is closed. Anyone may read an open hotel, and a closed
- * one looks as if it had never been. The list of its sales tells more: it is refused to those who
- * don't manage the hotel, and is still there after the hotel has closed.
- */
-export const hotelQuery = (id: number) =>
-  queryOptions({
-    queryKey: ['manage', id, 'hotel'],
-    queryFn: async ({ signal }): Promise<Hotel | null> => {
-      const [hotel] = await Promise.all([
-        readHotel(id, signal).catch((error: unknown) => {
-          if (isMissing(error)) return null
-          throw error
-        }),
-        unwrap(readSales(id, 0, 1, signal)),
-      ])
-      return hotel
-    },
-  })
+export const hotelQuery = (id: number) => queryOptions({ queryKey: ['manage', id, 'hotel'], queryFn: ({ signal }) => readHotel(id, signal) })
+
+/** Everything about a hotel, both here and on the pages for guests. */
+export const refreshHotel = (queryClient: QueryClient, id: number) =>
+  Promise.all([queryClient.invalidateQueries({ queryKey: ['manage'] }), queryClient.invalidateQueries({ queryKey: ['hotels', id] })])
 
 /** All of them, whatever their status: the API has no pages here. */
 export const readRooms = async (hotelId: number, signal = timeout()) =>

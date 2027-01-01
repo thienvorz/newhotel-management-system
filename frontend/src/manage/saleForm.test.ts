@@ -32,7 +32,7 @@ test('notices the hour that is skipped and the one that comes twice', () => {
   expect(iso('2027-11-07T02:00', newYork)).toBe('ok 2027-11-07T07:00')
 })
 
-const room = (id: number, price = 100, capacity = 2): Room => ({ id, hotelId: 1, roomNumber: String(id), roomType: 'DELUXE', capacity, price, status: 'AVAILABLE', features: null })
+const room = (id: number, price = 100, capacity = 2): Room => ({ id, hotelId: 1, roomNumber: String(id), roomType: 'DELUXE', capacity, price, status: 'AVAILABLE', features: null, version: 0 })
 const now = Date.parse('2027-01-01T00:00:00Z')
 const good: SaleForm = { name: 'Spring', stay: { checkIn: '2027-01-10', checkOut: '2027-01-12' }, rooms: [room(1), room(2, 80)], price: '79.99', startsAt: '2027-01-05T10:00', endsAt: '2027-01-05T12:00' }
 const wrong = (patch: Partial<SaleForm>, zone = utc) => saleErrors({ ...good, ...patch }, now, zone)

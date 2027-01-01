@@ -13,7 +13,7 @@ let posts = 0
 let mode: 'answer' | 'lose the answer' | 'lose the request' | 'refuse' = 'answer'
 
 const add = (name: string, city = 'Hue') => {
-  const hotel = { id: 1000 + hotels.length, name, city, address: '', description: '', starRating: 3, active: true, imageUrls: [], amenityIds: [] }
+  const hotel = { id: 1000 + hotels.length, name, city, address: '', description: '', starRating: 3, phone: null, checkInTime: null, checkOutTime: null, houseRules: null, active: true, amenityIds: [], version: 0, photos: [], photosVersion: 0 }
   hotels.push(hotel)
   return hotel
 }

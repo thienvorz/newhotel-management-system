@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { asked, buildRows, isHeld, moveTo, nightLabel, parsePeriod, periodParams, type Block } from './calendar.ts'
 import type { Room } from './forms.ts'
 
-const room = (id: number, roomNumber: string, status: Room['status'] = 'AVAILABLE'): Room => ({ id, hotelId: 1, roomNumber, roomType: 'DELUXE', capacity: 2, price: 100, status, features: null })
+const room = (id: number, roomNumber: string, status: Room['status'] = 'AVAILABLE'): Room => ({ id, hotelId: 1, roomNumber, roomType: 'DELUXE', capacity: 2, price: 100, status, features: null, version: 0 })
 const block = (roomId: number, firstNight: string, lastNight: string, patch: Partial<Block> = {}): Block => ({
   roomId, firstNight, lastNight, reservationId: 7, reservationStatus: 'CONFIRMED', guestName: 'An', flashSaleId: null, flashSaleName: null, ...patch,
 })

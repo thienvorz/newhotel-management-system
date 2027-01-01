@@ -13,8 +13,8 @@ Viết lại `frontend/` bằng React, chia 5 PR (PR 4 tách thành 4a và 4b), 
 | 3 | Flash sale có hàng đợi | Đã merge (#15) |
 | 4a | API lịch phòng; manager: khách sạn, phòng, đơn, check-in, check-out; trang admin | Đã merge (#16) |
 | 4b | Manager: giao diện lịch phòng và flash sale | Đã merge (#17) |
-| 6 | Hồ sơ người dùng: ảnh, tên, số điện thoại, đổi mật khẩu (sửa cả backend) | Xong code, chờ merge (nhánh `feat/user-profile`) |
-| 7 | Khách sạn: tải nhiều ảnh, ảnh bìa, số điện thoại, giờ nhận và trả phòng, nội quy, chống ghi đè, mở lại khách sạn (sửa cả backend) | Chưa |
+| 6 | Hồ sơ người dùng: ảnh, tên, số điện thoại, đổi mật khẩu (sửa cả backend) | Đã merge (#18) |
+| 7 | Khách sạn: tải nhiều ảnh, ảnh bìa, số điện thoại, giờ nhận và trả phòng, nội quy, chống ghi đè, mở lại khách sạn (sửa cả backend) | Xong code, chờ merge (nhánh `feat/hotel-info`) |
 | 5 | Đo tổng thể và tối ưu | Chưa, để sau các tính năng |
 
 ## Quy tắc chung
@@ -49,7 +49,7 @@ Viết lại `frontend/` bằng React, chia 5 PR (PR 4 tách thành 4a và 4b), 
 ## PR 4a: khách sạn, phòng, đơn, admin
 
 - API đã thêm: `GET /manager/hotels/{id}/calendar?from&to`, tính cả hai đầu, tối đa 366 ngày, chạy được với khách sạn đã đóng. Trả mọi phòng và các khoảng đêm đã có người. Không có `reservationId` là đang giữ cho flash sale; đêm không có trong `blocks` là trống.
-- **Đóng khách sạn** không huỷ đơn, không hoàn tiền, không có đường mở lại. Đơn đang thanh toán vẫn được xác nhận. Flash sale đang mở ngừng bán. Trang đơn vẫn mở được bằng địa chỉ cũ.
+- **Đóng khách sạn** không huỷ đơn, không hoàn tiền. Mở lại được từ PR 7. Đơn đang thanh toán vẫn được xác nhận. Flash sale đang mở ngừng bán. Trang đơn vẫn mở được bằng địa chỉ cũ.
 - **Khoá phòng** áp dụng cho cả phòng, không theo ngày. Đơn cũ giữ nguyên và vẫn check-in được.
 - "Hôm nay" là của server (UTC), lấy từ header `Date`.
 
@@ -60,6 +60,15 @@ Viết lại `frontend/` bằng React, chia 5 PR (PR 4 tách thành 4a và 4b), 
 - Form tạo: phòng cùng loại, cùng sức chứa, trống mọi đêm (`GET /hotels/{id}/rooms?checkIn&checkOut`); giá thấp hơn giá thường của từng phòng; kết thúc trước ngày nhận phòng theo UTC. Nhập giờ máy, gửi UTC. Hàm thuần, có test riêng.
 - Tạo sale hai lần với cùng phòng và ngày thì lần sau bị 409, vì lần đầu đã giữ phòng. Sau khi mất câu trả lời mà gặp 409 thì tìm trong **mọi trang** của danh sách sale trước khi báo lỗi. Tải lại trang thì chỉ tìm, không tự gửi lại.
 - Phòng bị giữ ngay khi tạo, không đợi tới giờ mở bán. Sale kết thúc rồi thì phòng chưa bán quay lại bán thường sau tối đa khoảng 1 phút.
+
+## PR 7: thông tin và ảnh khách sạn
+
+- Ảnh là file tải lên, không còn link. Migration V11 **dừng và báo lỗi nếu `hotel_images` còn dòng nào**, vì không tự chuyển được link thành file. Lưu lại link cần giữ, xoá bảng cho trống rồi chạy lại.
+- Ảnh bìa là ảnh đứng đầu, không có cờ riêng. Tối đa 20 ảnh (`MAX_PHOTOS`, có ở cả `HotelPhotoService.java` và `src/manage/uploads.ts`).
+- Bảng nào mới trỏ tới `images` thì phải thêm vào `ImageService.deleteUnused`, nếu không job dọn mỗi giờ xoá mất ảnh.
+- `PUT` khách sạn và phòng bắt buộc có `version`. Trang manager đọc `GET /manager/hotels/{id}`, không đọc bản của khách: bản đó nằm trong cache, version cũ thì lưu mãi không được.
+- Đổi cấu trúc dữ liệu trong cache thì tăng số ở `SearchService` (`search:v2`) và `CacheConfig` (`v2:`).
+- Mở lại khách sạn thì flash sale chưa hết giờ bán tiếp; hộp thoại có nói trước.
 
 ## PR 5: tối ưu và đo
 
@@ -75,7 +84,7 @@ Viết lại `frontend/` bằng React, chia 5 PR (PR 4 tách thành 4a và 4b), 
 | OpenAPI thiếu trường bắt buộc, null, kiểu lỗi; sai `Pageable` | `scripts/generate-api.mjs` bổ sung, danh sách null khai tay |
 | **Refresh token đã đổi mà phản hồi bị rớt thì mọi phiên bị đăng xuất** | Không sửa hết được ở frontend. Backend cần chấp nhận lại token cũ trong vài giây |
 | Lỗi không có mã riêng | Chọn câu báo lỗi theo mã HTTP và ngữ cảnh |
-| Đơn không có tên khách sạn, số phòng | Trang đơn gọi thêm API khách sạn (mỗi khách sạn một request) và phòng. Khách sạn đã đóng thì không lấy được tên |
+| Đơn không có tên khách sạn, số phòng | Trang đơn gọi thêm API khách sạn (mỗi khách sạn một request) và phòng. Khách sạn đã đóng thì khách không lấy được tên |
 | Đơn không có lý do huỷ, trạng thái hoàn tiền | `CANCELLED` mà còn `expiresAt` là chưa từng thanh toán (`wasNeverPaid`). Không phân biệt được bị từ chối, quá hạn hay khách tự huỷ |
 | Không tra được đơn theo `Idempotency-Key` | Muốn biết kết quả chỉ có cách gửi lại đơn, nên để lâu thì phải hỏi khách trước |
 | `GET /reservations/me` không phân trang | Hiện tất cả |
@@ -87,13 +96,8 @@ Viết lại `frontend/` bằng React, chia 5 PR (PR 4 tách thành 4a và 4b), 
 | Sale kết thúc thì phòng chưa bán rời khỏi sale, `roomsLeft` về 0, nên không biết đã bán bao nhiêu | Sale đã kết thúc chỉ hiện tổng số phòng, không hiện "còn lại". Backend cần trả số phòng đã bán |
 | Tạo flash sale không nhận `Idempotency-Key`, 409 không nói phòng nào bị trùng | Gửi một lần, mất câu trả lời thì tìm trong mọi trang; gặp 400, 409 thì hỏi lại danh sách phòng trống để biết phòng nào mất (`src/manage/newSale.ts`) |
 | Không lưu đơn vị tiền | Hiển thị USD |
-| **PUT khách sạn và phòng ghi đè, không báo người khác vừa sửa.** `Hotel` không có version, `Room` có nhưng API không trả ra | Đọc lại ngay trước khi lưu, khác thì cho xem và hỏi (`saveOver` trong `src/manage/edits.ts`). Hai người lưu cùng tích tắc vẫn đè nhau. Backend cần nhận version hoặc `If-Match` |
 | Tạo khách sạn không nhận `Idempotency-Key` | Ghi lại trước khi gửi, gửi một lần, mất câu trả lời thì tìm trong mọi trang (`src/manage/newHotel.ts`). Không chống được trùng giữa hai máy |
-| Không liệt kê được khách sạn đã đóng, không mở lại được | Trang đơn mở bằng địa chỉ cũ; nhắc lưu địa chỉ trước và sau khi đóng |
 | Không lấy được một đơn theo số ở phía khách sạn | Tìm trong mọi trang các đơn chạm ngày nhận phòng (`find` trong `src/manage/desk.ts`) |
 | Manager không huỷ đơn, không chuyển phòng cho khách được | Khi khoá phòng thì liệt kê các đơn bị ảnh hưởng để manager tự liên hệ |
 | Khoá phòng đang nằm trong flash sale: phòng ngừng bán nhưng `roomsLeft` vẫn đếm, khách chờ mà không tới lượt | Cảnh báo khi khoá phòng. Backend cần đếm như `countUnsold` |
-| Không xoá được ảnh, không chọn được ảnh bìa | Bắt xem trước rồi mới cho thêm |
-| Nhận link ảnh `http://`, nhưng CSP chặn | Form chỉ nhận `https://` |
 | `GET /manager/hotels` không tìm theo tên, không có tên người quản lý | Admin phải lật từng trang |
-| Không có API nói tài khoản có quản lý khách sạn hay không | Hỏi danh sách flash sale của khách sạn: 403 là không (`hotelQuery` trong `src/manage/queries.ts`) |

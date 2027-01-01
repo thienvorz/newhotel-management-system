@@ -1,10 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, NavLink, useParams } from 'react-router'
 import { ApiFailure, describe } from '../api/failure.ts'
 import { Button, buttonClass, Notice } from '../ui/controls.tsx'
+import { Message, type Said } from '../ui/Message.tsx'
 import type { Hotel } from './forms.ts'
 import { hotelQuery } from './queries.ts'
+import { ReopenHotel } from './ReopenHotel.tsx'
 
 const tabClass = ({ isActive }: { isActive: boolean }) =>
   `inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-medium ${isActive ? 'border-orange-500 text-navy-900' : 'border-transparent text-slate-600 hover:text-navy-900'}`
@@ -27,6 +29,7 @@ const Missing = () => <Notice wholePage title="Hotel not found" action={back} />
 
 function Frame({ id, tab, children }: Props & { id: number }) {
   const { data: hotel, error, refetch } = useQuery(hotelQuery(id))
+  const [said, setSaid] = useState<Said | null>(null)
 
   if (hotel === undefined) {
     if (!error) {
@@ -46,7 +49,7 @@ function Frame({ id, tab, children }: Props & { id: number }) {
     )
   }
 
-  const name = hotel?.name ?? `Closed hotel #${id}`
+  const { name, active } = hotel
   return (
     <>
       <title>{`${tab} · ${name} – StayNow`}</title>
@@ -56,28 +59,32 @@ function Frame({ id, tab, children }: Props & { id: number }) {
       <h1 className="text-2xl font-bold wrap-break-word text-navy-900">
         <bdi>{name}</bdi>
       </h1>
-      {hotel && <p className="text-slate-600">{hotel.city}</p>}
+      <p className="text-slate-600">{hotel.city}</p>
       <nav aria-label="Hotel" className="mt-4 mb-6 flex flex-wrap border-b border-slate-300">
         <NavLink to={`/manage/hotels/${id}`} end className={tabClass}>Bookings</NavLink>
         <NavLink to={`/manage/hotels/${id}/calendar`} className={tabClass}>Calendar</NavLink>
         <NavLink to={`/manage/hotels/${id}/flash-sales`} className={tabClass}>Flash sales</NavLink>
-        {hotel && <NavLink to={`/manage/hotels/${id}/rooms`} className={tabClass}>Rooms</NavLink>}
-        {hotel && <NavLink to={`/manage/hotels/${id}/details`} className={tabClass}>Details</NavLink>}
+        {active && <NavLink to={`/manage/hotels/${id}/rooms`} className={tabClass}>Rooms</NavLink>}
+        {active && <NavLink to={`/manage/hotels/${id}/details`} className={tabClass}>Details</NavLink>}
       </nav>
-      {!hotel && (
-        <p className="mb-6 rounded-xl bg-orange-50 p-4 text-sm text-orange-950 ring-1 ring-orange-200">
-          This hotel is closed and is no longer in your list. Guests who had booked can still be checked in and out here: save the address of this page, as there is no
-          other way back to it.
-        </p>
+      <Message said={said} />
+      {!active && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-orange-50 p-4 text-sm text-orange-950 ring-1 ring-orange-200">
+          <p className="flex-1 basis-80">This hotel is closed: guests can&apos;t find or book it. Those who had booked can still be checked in and out here.</p>
+          <ReopenHotel
+            hotel={hotel}
+            onReopened={() => setSaid({ text: 'The hotel is open again. It can take a minute until it appears in the search.' })}
+          />
+        </div>
       )}
-      {children(id, hotel)}
+      {children(id, active ? hotel : null)}
     </>
   )
 }
 
 /** For pages that only an open hotel has. */
 export const ClosedNotice = ({ id }: { id: number }) => (
-  <Notice title="Nothing can be changed any more" action={<Link to={`/manage/hotels/${id}`} className={buttonClass()}>Go to its bookings</Link>}>
-    This hotel is closed.
+  <Notice title="Nothing can be changed while it is closed" action={<Link to={`/manage/hotels/${id}`} className={buttonClass()}>Go to its bookings</Link>}>
+    Open the hotel again first.
   </Notice>
 )

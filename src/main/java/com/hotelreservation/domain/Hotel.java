@@ -7,14 +7,19 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 @Entity
@@ -48,15 +53,39 @@ public class Hotel extends BaseEntity {
     @Builder.Default
     private boolean active = true;
 
-    @ElementCollection(fetch = FetchType.LAZY)
-    @CollectionTable(name = "hotel_images", joinColumns = @JoinColumn(name = "hotel_id"))
-    @Column(name = "url")
+    @Column(length = 32)
+    private String phone;
+
+    /** Times are text, as they are on the hotel's clock and must not be shifted between time zones. */
+    @Column(name = "check_in_time", length = 5)
+    private String checkInTime;
+
+    @Column(name = "check_out_time", length = 5)
+    private String checkOutTime;
+
+    @Column(name = "house_rules", columnDefinition = "text")
+    private String houseRules;
+
+    /** The cover first. */
+    @OneToMany(mappedBy = "hotel")
+    @OrderBy("position")
     @Builder.Default
-    private Set<String> imageUrls = new HashSet<>();
+    private List<HotelPhoto> photos = new ArrayList<>();
+
+    /**
+     * Not written by Hibernate: saving a hotel writes every column, and would put back the old
+     * number if a photo was added in the meantime. See HotelPhotoService.
+     */
+    @Column(name = "photos_version", insertable = false, updatable = false)
+    private long photosVersion;
 
     @ElementCollection(fetch = FetchType.LAZY)
     @CollectionTable(name = "hotel_amenities", joinColumns = @JoinColumn(name = "hotel_id"))
     @Column(name = "amenity_id")
     @Builder.Default
     private Set<Long> amenityIds = new HashSet<>();
+
+    /** Raised on every change, except to the photos. */
+    @Version
+    private Long version;
 }
