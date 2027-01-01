@@ -7,6 +7,7 @@ import { AMENITIES, ROOM_TYPES } from '../lib/labels.ts'
 import { formatMoney, stayTotal } from '../lib/money.ts'
 import { count } from '../lib/text.ts'
 import { parseCriteria, toParams } from '../search/criteria.ts'
+import { useUser } from '../session/useUser.ts'
 import { Button, buttonClass, Notice, Stars } from '../ui/controls.tsx'
 import { HotelImage } from '../ui/HotelImage.tsx'
 import { StayPicker, type Stay } from '../ui/StayPicker.tsx'
@@ -88,7 +89,7 @@ function HotelPage({ id }: { id: number }) {
             <ul aria-busy={rooms.isPlaceholderData} className={`grid gap-4 md:grid-cols-2 ${rooms.isPlaceholderData ? 'opacity-50' : ''}`}>
               {rooms.data.map((room) => (
                 <li key={room.id}>
-                  <RoomCard room={room} stay={stay} guests={guests} />
+                  <RoomCard hotelId={id} room={room} stay={stay} guests={guests} />
                 </li>
               ))}
             </ul>
@@ -99,15 +100,23 @@ function HotelPage({ id }: { id: number }) {
   )
 }
 
-function RoomCard({ room, stay, guests }: { room: components['schemas']['RoomResponse']; stay: Stay | null; guests: number | undefined }) {
+interface RoomCardProps {
+  hotelId: number
+  room: components['schemas']['RoomResponse']
+  stay: Stay | null
+  guests: number | undefined
+}
+
+function RoomCard({ hotelId, room, stay, guests }: RoomCardProps) {
+  const user = useUser()
   const nights = stay && nightsBetween(stay.checkIn, stay.checkOut)
   const tooSmall = guests !== undefined && guests > room.capacity
+  const name = `${ROOM_TYPES[room.roomType]} · Room ${room.roomNumber}`
+  const canBook = stay && !tooSmall && (!user || user.role === 'CUSTOMER') // visitors are asked to sign in
   return (
     <article className="flex h-full justify-between gap-4 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
       <div className="min-w-0">
-        <h3 className="font-semibold text-navy-900">
-          {ROOM_TYPES[room.roomType]} · Room {room.roomNumber}
-        </h3>
+        <h3 className="font-semibold text-navy-900">{name}</h3>
         <p className={`text-sm ${tooSmall ? 'font-medium text-red-700' : 'text-slate-600'}`}>
           Sleeps {room.capacity}{tooSmall && `, too small for ${count(guests, 'guest')}`}
         </p>
@@ -120,6 +129,15 @@ function RoomCard({ room, stay, guests }: { room: components['schemas']['RoomRes
           <p className="mt-1 text-sm font-medium">
             {count(nights, 'night')}: {formatMoney(stayTotal(room.price, nights))}
           </p>
+        )}
+        {canBook && (
+          <Link
+            to={`/hotels/${hotelId}/rooms/${room.id}/book?${toParams({ ...stay, guests, sort: 'starRating,desc', page: 0 })}`}
+            aria-label={`Book ${name}`}
+            className={`${buttonClass()} mt-3`}
+          >
+            Book
+          </Link>
         )}
       </div>
     </article>

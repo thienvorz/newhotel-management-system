@@ -59,6 +59,7 @@ test('shows hostile text as text', async ({ page }) => {
   await page.goto('/hotels')
   await expect(page.getByRole('link', { name: attack }).first()).toBeVisible()
   expect(await page.evaluate(() => 'hacked' in window)).toBe(false)
+  await page.unrouteAll({ behavior: 'wait' }) // the next page, loaded ahead, may still be on its way
 })
 
 test('filters in a dialog on a phone @mobile', async ({ page }) => {

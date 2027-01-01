@@ -22,6 +22,12 @@ export const ROOM_TYPES: Record<RoomType, string> = {
   SUITE: 'Suite',
 }
 
+export const GATEWAYS: Record<Schemas['ReservationRequest']['gateway'], string> = {
+  STRIPE: 'Stripe',
+  PAYPAL: 'PayPal',
+  RAZORPAY: 'Razorpay',
+}
+
 export const RESERVATION_STATUS: Record<ReservationStatus, string> = {
   PENDING: 'Processing',
   LOCK_ROOM: 'Holding the room',

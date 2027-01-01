@@ -60,12 +60,25 @@ Không dùng Redux: không còn trạng thái chung nào khác để giữ.
 - Backend chạy giờ UTC và chỉ nhận check-in sau "hôm nay" của nó. `firstCheckIn` lấy ngày muộn hơn giữa giờ máy khách và UTC.
 - Tổng tiền tính theo cent, vì backend so sánh tuyệt đối và `0.1 * 3 !== 0.3`.
 
-## 7. Kiểm thử
+## 7. Đặt phòng không tạo đơn trùng
+
+Database đã chặn hai đơn còn hiệu lực cho cùng phòng, cùng đêm. Frontend phải lo hai việc còn lại: không báo "hết phòng" khi người giữ phòng chính là khách, và không để khách đặt thêm phòng khác khi chưa rõ đơn trước.
+
+- **Lưu trước, gửi sau.** Đơn và `Idempotency-Key` được ghi vào IndexedDB trước khi gửi, mỗi tài khoản nhiều nhất một đơn dở dang. Đọc và ghi trong cùng một transaction, nên hai tab bấm cùng lúc dùng chung một key.
+- **Chưa rõ kết quả thì gửi lại đúng key cũ** (mất mạng, hết giờ, 5xx). Vẫn không rõ thì giữ đơn lại và không cho đặt đơn khác cho tới khi khách chọn "Finish this booking" hoặc bỏ.
+- **Một lần 409 chưa phải là từ chối.** 409 có thể do lần gửi trước hoặc tab khác, cùng key, đang giữ phòng. Phải thấy phòng đã mất trong danh sách rồi gửi lại key thêm một lần: server tra key trước, nếu đơn là của khách thì trả về đơn đó.
+- **Tải lại trang thì tự gửi tiếp, nhưng chỉ trong 10 phút.** Để lâu hơn, khách có thể đã đổi ý, nên phải hỏi.
+- **Database riêng (`hotel-bookings`)** thay vì nâng phiên bản database của phiên đăng nhập: tab còn chạy code cũ sẽ không mở được phiên bản mới và trông như bị đăng xuất.
+- **Giới hạn.** Chỉ chống trùng trong một trình duyệt. Khách bấm "I don't want it anymore" khi server thật ra đã nhận đơn thì đơn vẫn còn, nên trang chuyển sang My bookings để khách kiểm tra.
+
+Chờ thanh toán và kết quả cùng nằm ở `/my-bookings/{id}`, nên tải lại lúc nào cũng đúng. Trang hỏi lại mỗi giây, sau 15 lần thì mỗi 5 giây, và dừng khi tab bị ẩn.
+
+## 8. Kiểm thử
 
 - **Chromium thật thay cho jsdom:** jsdom không có Web Locks, IndexedDB và `<dialog>`, đúng những thứ cần test.
 - **E2E trên stack riêng** (`e2e/docker-compose.yml`): image thật của backend và nginx, database trong RAM, không đụng dữ liệu phát triển.
 - **Không cho thử lại test lỗi:** test đạt ở lần hai thường đang che một race.
 
-## 8. Phiên bản thư viện
+## 9. Phiên bản thư viện
 
 TypeScript 5.9 và ESLint 9 chứ không phải bản mới nhất: tại 01/2027, `openapi-typescript` và `typescript-eslint` chưa hỗ trợ TypeScript 7, `eslint-plugin-jsx-a11y` chưa hỗ trợ ESLint 10.

@@ -46,7 +46,8 @@ src/
 ├── session/    # đăng nhập, token, đồng bộ nhiều tab
 ├── search/     # tìm phòng
 ├── hotel/      # chi tiết khách sạn
-├── trips/      # đơn của tôi
+├── booking/    # xác nhận và gửi đơn, chống đơn trùng
+├── trips/      # đơn của tôi, chờ thanh toán, huỷ
 ├── lib/        # ngày, tiền, nhãn
 └── ui/         # thành phần dùng chung
 ```

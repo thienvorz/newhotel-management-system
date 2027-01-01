@@ -28,13 +28,16 @@ export const dayOf = (date: Date): Day =>
 
 export const localDate = (day: Day): Date => new Date(`${day}T00:00:00`)
 
+/** Today for the backend, which runs in UTC. */
+export const serverToday = (now = new Date()): Day => now.toISOString().slice(0, 10)
+
 /**
  * The first day that can be booked. The backend only takes check-ins after its own today, which is
  * in UTC; west of it, tomorrow here can still be today there.
  */
 export function firstCheckIn(now = new Date()): Day {
   const here = addDays(dayOf(now), 1)
-  const there = addDays(now.toISOString().slice(0, 10), 1)
+  const there = addDays(serverToday(now), 1)
   return here > there ? here : there
 }
 
