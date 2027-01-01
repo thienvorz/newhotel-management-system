@@ -42,11 +42,17 @@ export const router = createBrowserRouter([
           },
           {
             element: <RequireRole roles={['HOTEL_MANAGER', 'ADMIN']} />,
-            children: [{ path: 'manage', lazy: () => import('./ComingSoon.tsx') }],
+            children: [
+              { path: 'manage', lazy: () => import('../manage/HotelsPage.tsx') },
+              { path: 'manage/hotels/new', lazy: () => import('../manage/NewHotelPage.tsx') },
+              { path: 'manage/hotels/:id', lazy: () => import('../manage/BookingsPage.tsx') },
+              { path: 'manage/hotels/:id/rooms', lazy: () => import('../manage/RoomsPage.tsx') },
+              { path: 'manage/hotels/:id/details', lazy: () => import('../manage/DetailsPage.tsx') },
+            ],
           },
           {
             element: <RequireRole roles={['ADMIN']} />,
-            children: [{ path: 'admin', lazy: () => import('./ComingSoon.tsx') }],
+            children: [{ path: 'admin', lazy: () => import('../admin/DashboardPage.tsx') }],
           },
           { path: '*', element: <NotFound /> },
         ],

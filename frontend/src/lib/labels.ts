@@ -22,6 +22,12 @@ export const ROOM_TYPES: Record<RoomType, string> = {
   SUITE: 'Suite',
 }
 
+export const ROOM_STATUS: Record<Schemas['RoomResponse']['status'], string> = {
+  AVAILABLE: 'Available',
+  MAINTENANCE: 'Maintenance',
+  OUT_OF_SERVICE: 'Out of service',
+}
+
 export const GATEWAYS: Record<Schemas['ReservationRequest']['gateway'], string> = {
   STRIPE: 'Stripe',
   PAYPAL: 'PayPal',

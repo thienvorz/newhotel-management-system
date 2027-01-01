@@ -30,6 +30,10 @@ export async function toFailure(response: Response): Promise<ApiFailure> {
   return failureFrom(response, body)
 }
 
+/** Without an answer, or with one that says nothing about the request itself, it may have been carried out. */
+export const isAnswer = (error: unknown): error is ApiFailure =>
+  error instanceof ApiFailure && error.status < 500 && error.status !== 408 && error.status !== 429
+
 /** What to tell the user. The backend's messages have no codes to rely on and were not written for customers, so they are not shown. */
 export function describe(error: unknown): string {
   if (!(error instanceof ApiFailure)) return "We can't reach the server. Please check your connection and try again."

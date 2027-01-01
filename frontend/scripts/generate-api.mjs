@@ -16,6 +16,7 @@ const NULLABLE = {
   HotelSearchResult: ['description', 'address'],
   RoomResponse: ['features'],
   ReservationResponse: ['expiresAt'],
+  CalendarBlock: ['reservationId', 'reservationStatus', 'guestName', 'flashSaleId', 'flashSaleName'],
 }
 const OMITTED = { QueueStatus: ['ahead', 'secondsLeft', 'roomsLeft'] }
 

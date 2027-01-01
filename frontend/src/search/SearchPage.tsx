@@ -4,6 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { describe } from '../api/failure.ts'
 import { count } from '../lib/text.ts'
 import { Button, buttonClass, inputClass, Notice } from '../ui/controls.tsx'
+import { Pager } from '../ui/Pager.tsx'
 import { parseCriteria, SORTS, toParams, type Criteria, type Sort } from './criteria.ts'
 import { Filters } from './Filters.tsx'
 import { HotelCard } from './HotelCard.tsx'
@@ -118,27 +119,7 @@ export function Component() {
             </ul>
           )}
 
-          {data && data.totalPages > 1 && data.content.length > 0 && (
-            <nav aria-label="Pages" className="mt-6 flex items-center justify-between gap-3">
-              {criteria.page > 0 ? (
-                <Link to={pageLink(criteria.page - 1)} rel="prev" className={buttonClass('secondary')}>
-                  Previous
-                </Link>
-              ) : (
-                <span />
-              )}
-              <span className="text-sm text-slate-700">
-                Page {criteria.page + 1} of {data.totalPages}
-              </span>
-              {criteria.page + 1 < data.totalPages ? (
-                <Link to={pageLink(criteria.page + 1)} rel="next" className={buttonClass('secondary')}>
-                  Next
-                </Link>
-              ) : (
-                <span />
-              )}
-            </nav>
-          )}
+          {data && data.content.length > 0 && <Pager page={criteria.page} totalPages={data.totalPages} link={pageLink} />}
         </section>
       </div>
 

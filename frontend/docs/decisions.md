@@ -91,12 +91,24 @@ Chờ thanh toán và kết quả cùng nằm ở `/my-bookings/{id}`, nên tả
 - **Giới hạn.** Điện thoại và máy tính ngủ có thể dừng cả worker; trang hỏi lại ngay khi hiện trở lại, nhưng nếu đúng lúc đó tới lượt thì vẫn mất. Rời trang flash sale sang trang khác của web cũng ngừng hỏi. Giao diện nói rõ cả hai. Muốn hết hẳn thì backend phải báo khách bằng push.
 - **"Book again"** của đơn flash sale thất bại: sale còn mở thì phòng đã quay về sale và không đặt thường được, nên nút thành "Back to the flash sale". Sale đã hết thì nút ghi rõ giá thường.
 
-## 9. Kiểm thử
+## 9. Manager: không tạo trùng, không đè, không làm mà không báo
+
+- **Tạo khách sạn gửi đúng một lần** (`newHotel.ts`). Backend không nhận `Idempotency-Key` và chấp nhận hai khách sạn giống hệt nhau, nên không thể "cứ gửi lại" như đặt phòng. Trước khi gửi: tìm khách sạn cùng tên và địa chỉ, rồi ghi form và số của chúng vào IndexedDB. Mất câu trả lời thì tìm một khách sạn giống vậy nhưng **không có trong danh sách ghi trước**. Không thấy thì hỏi, không tự gửi lại. Cả quá trình nằm trong Web Lock, nên bấm đúp hay tab thứ hai phải đợi rồi sẽ thấy khách sạn của lần đầu.
+- **Gửi lại an toàn vì server tự chặn trùng:** thêm phòng (số phòng là duy nhất trong khách sạn), đổi trạng thái phòng, thêm ảnh, đóng khách sạn. Sau khi mất câu trả lời, "số phòng đã có" hay "không tìm thấy khách sạn" nghĩa là lần trước đã thành công.
+- **Check-in, check-out bị 409** (`desk.ts`): đọc lại đơn. Đã ở trạng thái mong muốn là thành công; chưa đổi mà đúng ngày thì lý do còn lại là khách trước chưa trả phòng. Không dò chữ trong message.
+- **Hai người cùng sửa** (`edits.ts`): form nhớ bản lúc mở. Trước khi lưu đọc lại, khác bản đó thì hiện từng trường "trước, bây giờ, của bạn". "Save my changes on top" chỉ đặt những trường mình đã sửa lên bản mới, nên không xoá thay đổi của người kia. **Giới hạn:** từ lúc đọc tới lúc ghi vẫn có khe hở; chỉ backend mới đóng được.
+- **"Hôm nay" của server:** check-in và số đêm còn lại tính theo ngày UTC của backend, lấy từ header `Date` chứ không từ đồng hồ máy. Ở Việt Nam từ 0 đến 7 giờ sáng hai bên lệch một ngày, và giao diện nói rõ.
+- **Danh sách nhiều trang:** chỗ nào cần tìm hay đếm đều dùng `everyOne` (đi hết mọi trang) hoặc `totalElements` của server, không bao giờ chỉ xem trang đầu.
+- **API lịch trả khoảng đêm, không trả từng ô:** một đơn hay một sale luôn giữ các đêm liền nhau, nên SQL chỉ cần gom nhóm lấy đêm đầu và đêm cuối.
+- **Code manager không vào trang khách:** mỗi trang là một file tải riêng. Ba hàm dùng chung (`isAnswer`, `oneAtATime`, `Pager`) được tách khỏi code cũ thay vì chép lại.
+
+## 10. Kiểm thử
 
 - **Chromium thật thay cho jsdom:** jsdom không có Web Locks, IndexedDB và `<dialog>`, đúng những thứ cần test.
 - **E2E trên stack riêng** (`e2e/docker-compose.yml`): image thật của backend và nginx, database trong RAM, không đụng dữ liệu phát triển.
+- **Check-in phải có khách tới hôm nay, mà API chỉ nhận đặt từ ngày mai:** E2E ghi thẳng đơn vào Postgres của stack E2E (`sql` trong `e2e/manage.spec.ts`), và mỗi test tự xoá dữ liệu của mình.
 - **Không cho thử lại test lỗi:** test đạt ở lần hai thường đang che một race.
 
-## 10. Phiên bản thư viện
+## 11. Phiên bản thư viện
 
 TypeScript 5.9 và ESLint 9 chứ không phải bản mới nhất: tại 01/2027, `openapi-typescript` và `typescript-eslint` chưa hỗ trợ TypeScript 7, `eslint-plugin-jsx-a11y` chưa hỗ trợ ESLint 10.

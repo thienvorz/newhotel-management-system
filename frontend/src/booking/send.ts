@@ -1,5 +1,5 @@
 import { api, unwrap } from '../api/client.ts'
-import { ApiFailure } from '../api/failure.ts'
+import { ApiFailure, isAnswer } from '../api/failure.ts'
 import type { components } from '../api/schema'
 import { nightsBetween } from '../lib/dates.ts'
 import { stayTotal } from '../lib/money.ts'
@@ -72,10 +72,6 @@ async function attempt(intent: Intent, sentBefore: boolean, waits: number[]): Pr
     await pause(waits[Math.min(tries, waits.length - 1)] ?? 0)
   }
 }
-
-/** Without an answer, or with one that says nothing about the order, it may have been carried out. */
-export const isAnswer = (error: unknown): error is ApiFailure =>
-  error instanceof ApiFailure && error.status < 500 && error.status !== 408 && error.status !== 429
 
 function post({ key, roomId, checkIn, checkOut, guests, gateway, expectedTotal }: Intent) {
   return unwrap(

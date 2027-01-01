@@ -978,6 +978,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/manager/hotels/{hotelId}/calendar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which rooms are taken on which nights
+         * @description Lists every room and its taken nights, both ends included; other nights are free. A block without a reservationId is held for a flash sale and not sold.
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                };
+                header?: never;
+                path: {
+                    hotelId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["HotelCalendarResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/manager/hotels/{hotelId}/flash-sales": {
         parameters: {
             query?: never;
@@ -1527,6 +1580,22 @@ export interface components {
             refreshToken: string;
             tokenType: string;
         };
+        CalendarBlock: {
+            /** Format: date */
+            firstNight: string;
+            /** Format: int64 */
+            flashSaleId: number | null;
+            flashSaleName: string | null;
+            guestName: string | null;
+            /** Format: date */
+            lastNight: string;
+            /** Format: int64 */
+            reservationId: number | null;
+            /** @enum {string|null} */
+            reservationStatus: "PENDING" | "LOCK_ROOM" | "PAYMENT_PENDING" | "CONFIRMED" | "CHECKED_IN" | "CHECKED_OUT" | "COMPLETED" | "CANCELLED" | null;
+            /** Format: int64 */
+            roomId: number;
+        };
         DashboardResponse: {
             /** Format: int64 */
             activeReservations: number;
@@ -1584,6 +1653,14 @@ export interface components {
             roomsLeft: number;
             /** Format: date-time */
             startsAt: string;
+        };
+        HotelCalendarResponse: {
+            blocks: components["schemas"]["CalendarBlock"][];
+            /** Format: date */
+            from: string;
+            rooms: components["schemas"]["RoomResponse"][];
+            /** Format: date */
+            to: string;
         };
         HotelRequest: {
             address?: string;

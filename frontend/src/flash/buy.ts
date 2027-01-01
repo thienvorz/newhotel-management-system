@@ -1,7 +1,7 @@
 import { api, unwrap } from '../api/client.ts'
+import { isAnswer } from '../api/failure.ts'
 import type { components } from '../api/schema'
 import type { Gateway } from '../booking/intents.ts'
-import { isAnswer } from '../booking/send.ts'
 import { updateEntry, type Attempt } from './entry.ts'
 import type { Event } from './queue.ts'
 import { looksLike, type Sale } from './sale.ts'
