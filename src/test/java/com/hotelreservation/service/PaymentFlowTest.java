@@ -189,6 +189,23 @@ class PaymentFlowTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void paidStaysCannotBeRefundedOnceTheyBegin() throws Exception {
+        ReservationResponse held = book();
+        deliver(webhook(held, Outcome.SUCCEEDED), 200);
+
+        for (int daysAgo : new int[]{0, 10}) {
+            moveCheckInTo(held, LocalDate.now().minusDays(daysAgo));
+            assertThatThrownBy(() -> reservationService.cancel(held.id(), CUSTOMER_ID))
+                    .isInstanceOf(BusinessException.class).hasMessageContaining("before its check-in day");
+        }
+        moveCheckInTo(held, held.checkIn());
+        assertState(held, ReservationStatus.CONFIRMED, PaymentStatus.SUCCESS, true);
+
+        moveCheckInTo(held, LocalDate.now().plusDays(1));
+        assertThat(reservationService.cancel(held.id(), CUSTOMER_ID).status()).isEqualTo(ReservationStatus.CANCELLED);
+    }
+
+    @Test
     void sameIdempotencyKeyBooksOnce() throws Exception {
         ReservationRequest request = newRequest();
         String key = UUID.randomUUID().toString();
@@ -373,6 +390,12 @@ class PaymentFlowTest extends AbstractIntegrationTest {
         var request = post("/api/v1/payments/webhook").contentType(MediaType.APPLICATION_JSON).content(body);
         if (header != null) request.header(WebhookSignature.HEADER, header);
         mockMvc.perform(request).andExpect(status().is(expectedStatus));
+    }
+
+    private void moveCheckInTo(ReservationResponse r, LocalDate checkIn) {
+        Reservation reservation = reservation(r);
+        reservation.setCheckIn(checkIn);
+        reservationRepository.save(reservation);
     }
 
     private void letPaymentWindowPass(ReservationResponse r) {
