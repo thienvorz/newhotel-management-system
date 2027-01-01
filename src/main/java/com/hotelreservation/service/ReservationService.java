@@ -215,6 +215,9 @@ public class ReservationService {
         }
 
         BigDecimal total = room.getPrice().multiply(BigDecimal.valueOf(stayDates.size()));
+        if (req.expectedTotal() != null && req.expectedTotal().compareTo(total) != 0) {
+            throw new BusinessException("The price has changed, the stay now costs " + total, HttpStatus.CONFLICT);
+        }
         Reservation reservation = reservationRepository.save(Reservation.builder()
                 .customerId(customerId)
                 .hotelId(room.getHotel().getId())
@@ -251,7 +254,7 @@ public class ReservationService {
     /** Caller must hold the reservation's row lock. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void cancelAndRelease(Reservation reservation) {
-        releaseInventory(reservation);
+        releaseNightsFrom(reservation, reservation.getCheckIn());
         reservation.setStatus(ReservationStatus.CANCELLED);
         eventPublisher.publish(KafkaTopicsConfig.RESERVATION_CANCELLED, reservation.getId().toString(), toEvent(reservation));
     }
@@ -291,16 +294,18 @@ public class ReservationService {
         return true;
     }
 
-    /** Frees every inventory row held by a reservation. */
-    private void releaseInventory(Reservation reservation) {
-        List<LocalDate> dates = datesBetween(reservation.getCheckIn(), reservation.getCheckOut());
+    /** Frees the nights a reservation still holds from {@code firstNight} on. Caller must hold the reservation's row lock. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void releaseNightsFrom(Reservation reservation, LocalDate firstNight) {
+        List<LocalDate> dates = datesBetween(firstNight, reservation.getCheckOut());
+        if (dates.isEmpty()) return;
         List<RoomInventory> rows = inventoryRepository.lockForDates(reservation.getRoomId(), dates);
         rows.stream()
                 .filter(r -> reservation.getId().equals(r.getReservationId()))
                 .forEach(r -> { r.setBooked(false); r.setReservationId(null); });
         inventoryRepository.saveAll(rows);
         eventPublisher.publish(KafkaTopicsConfig.INVENTORY_UPDATED, reservation.getRoomId().toString(),
-                new InventoryEvent(reservation.getRoomId(), reservation.getCheckIn(), reservation.getCheckOut(), false, Instant.now()));
+                new InventoryEvent(reservation.getRoomId(), firstNight, reservation.getCheckOut(), false, Instant.now()));
     }
 
     private List<RoomInventory> ensureInventoryRows(Long roomId, List<LocalDate> dates, List<RoomInventory> existing) {

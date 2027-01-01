@@ -32,11 +32,14 @@ public class SecurityUtils {
         return auth.getName();
     }
 
+    public boolean isAdmin() {
+        return SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+    }
+
     /** Admins may change any hotel, managers only their own. */
     public void requireCanManage(Hotel hotel) {
-        boolean admin = SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
-        if (!admin && !hotel.getManager().getEmail().equals(currentEmail())) {
+        if (!isAdmin() && !hotel.getManager().getEmail().equals(currentEmail())) {
             throw new AccessDeniedException("Not the manager of hotel " + hotel.getId());
         }
     }

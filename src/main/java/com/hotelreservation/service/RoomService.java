@@ -2,6 +2,7 @@ package com.hotelreservation.service;
 
 import com.hotelreservation.domain.Hotel;
 import com.hotelreservation.domain.Room;
+import com.hotelreservation.domain.enums.RoomStatus;
 import com.hotelreservation.dto.room.RoomRequest;
 import com.hotelreservation.dto.room.RoomResponse;
 import com.hotelreservation.exception.ResourceNotFoundException;
@@ -27,9 +28,7 @@ public class RoomService {
 
     @Transactional
     public RoomResponse addRoom(Long hotelId, RoomRequest req) {
-        Hotel hotel = hotelRepository.findByIdAndActiveTrue(hotelId)
-                .orElseThrow(() -> new ResourceNotFoundException("Hotel not found: " + hotelId));
-        securityUtils.requireCanManage(hotel);
+        Hotel hotel = findManagedHotel(hotelId);
         Room room = Room.builder()
                 .hotel(hotel)
                 .roomNumber(req.roomNumber())
@@ -39,6 +38,39 @@ public class RoomService {
                 .features(req.features())
                 .build();
         return roomMapper.toResponse(roomRepository.save(room));
+    }
+
+    /** Existing reservations keep the price they were made at. */
+    @Transactional
+    public RoomResponse update(Long hotelId, Long roomId, RoomRequest req) {
+        Room room = findManagedRoom(hotelId, roomId);
+        room.setRoomNumber(req.roomNumber());
+        room.setRoomType(req.roomType());
+        room.setCapacity(req.capacity());
+        room.setPrice(req.price());
+        room.setFeatures(req.features());
+        return roomMapper.toResponse(room);
+    }
+
+    /** Taking a room out of use stops new bookings; existing ones stay and are the manager's to sort out. */
+    @Transactional
+    public RoomResponse setStatus(Long hotelId, Long roomId, RoomStatus status) {
+        Room room = findManagedRoom(hotelId, roomId);
+        room.setStatus(status);
+        return roomMapper.toResponse(room);
+    }
+
+    private Room findManagedRoom(Long hotelId, Long roomId) {
+        findManagedHotel(hotelId);
+        return roomRepository.findByIdAndHotelId(roomId, hotelId)
+                .orElseThrow(() -> new ResourceNotFoundException("Room not found: " + roomId));
+    }
+
+    private Hotel findManagedHotel(Long hotelId) {
+        Hotel hotel = hotelRepository.findByIdAndActiveTrue(hotelId)
+                .orElseThrow(() -> new ResourceNotFoundException("Hotel not found: " + hotelId));
+        securityUtils.requireCanManage(hotel);
+        return hotel;
     }
 
     @Transactional(readOnly = true)

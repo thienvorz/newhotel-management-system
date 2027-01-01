@@ -61,7 +61,9 @@ Transaction isolation is **READ_COMMITTED**, with strong locking scoped only to 
 ### Reservation lifecycle
 
 ```
-PAYMENT_PENDING --(paid)--> CONFIRMED --(customer cancels)--> CANCELLED + refund
+PAYMENT_PENDING --(paid)--> CONFIRMED --(guest arrives)--> CHECKED_IN --(guest leaves)--> CHECKED_OUT
+       |                        |
+       |                        +--(customer cancels)--> CANCELLED + refund
        |
        +--(payment fails / window expires / customer cancels)--> CANCELLED  (inventory released)
 ```
@@ -76,11 +78,29 @@ It only holds the room and returns `PAYMENT_PENDING`; no lock or DB connection w
 - **Paid too late**: the payment becomes `REFUND_PENDING` and a job retries the refund until the gateway accepts it
 - **Never arrives**: a job asks the gateway about payments still open after 2 minutes, backing off to once an hour; expiry also asks before releasing a room
 - **Customer submits twice**: the same `Idempotency-Key` returns the same reservation
+- **Price changed meanwhile**: send `expectedTotal`, the price the customer saw, and the booking fails instead of charging a different one
 - **Cancelled after paying**: refunded in full, but only before the check-in day
 
 Gateways are simulated: they settle after a second and call the webhook over real HTTP.
 
 A scheduler (`ReservationScheduler`) reclaims inventory from `PAYMENT_PENDING` reservations that blow past their payment window, and emits daily occupancy/revenue reports.
+
+---
+
+## Hotel management
+
+Managers reach only their own hotels, admins all of them.
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /manager/hotels` | Hotels you manage |
+| `PUT /hotels/{id}/rooms/{roomId}` | Change a room; reservations already made keep their price |
+| `PUT /hotels/{id}/rooms/{roomId}/status` | `MAINTENANCE` or `OUT_OF_SERVICE` stops new bookings, `AVAILABLE` resumes them |
+| `GET /manager/hotels/{id}/reservations` | Stays in a period (`from`, `to`, `status`), today by default |
+| `POST /manager/hotels/{id}/reservations/{reservationId}/check-in` | Any day of a paid stay |
+| `POST /manager/hotels/{id}/reservations/{reservationId}/check-out` | Nights left go back on sale, without a refund |
+
+A partial unique index allows one checked-in reservation per room, so two guests can't be given the same room even if the desk clicks twice at once.
 
 ---
 
@@ -195,7 +215,7 @@ mvn test
 ```
 
 - **Unit**: `JwtServiceTest`, `PaymentGatewayFactoryTest`
-- **Integration**: `AuthSecurityTest`, `ActuatorExposureTest`, `InvalidDataTest`, `RedisOutageTest`, `AdminDashboardTest`, `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
+- **Integration**: `ManagerApiTest`, `AuthSecurityTest`, `ActuatorExposureTest`, `InvalidDataTest`, `RedisOutageTest`, `AdminDashboardTest`, `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
 - **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one gets the room, the rest are rejected as unavailable, and the database agrees
 - **Load**: k6 scenarios, how to run them and results in [`load-test/`](load-test/README.md)
 

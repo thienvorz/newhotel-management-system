@@ -369,11 +369,11 @@ class PaymentFlowTest extends AbstractIntegrationTest {
 
     private ReservationRequest newRequest() {
         LocalDate checkIn = LocalDate.now().plusDays(NEXT_DAY.getAndAdd(2));
-        return new ReservationRequest(ROOM_ID, checkIn, checkIn.plusDays(2), 2, PaymentGateway.STRIPE);
+        return new ReservationRequest(ROOM_ID, checkIn, checkIn.plusDays(2), 2, PaymentGateway.STRIPE, null);
     }
 
     private ReservationRequest sameDates(ReservationResponse r) {
-        return new ReservationRequest(r.roomId(), r.checkIn(), r.checkOut(), 2, PaymentGateway.STRIPE);
+        return new ReservationRequest(r.roomId(), r.checkIn(), r.checkOut(), 2, PaymentGateway.STRIPE, null);
     }
 
     private PaymentWebhook webhook(ReservationResponse r, Outcome outcome) {

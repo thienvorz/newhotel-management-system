@@ -1,0 +1,68 @@
+package com.hotelreservation.controller;
+
+import com.hotelreservation.domain.enums.ReservationStatus;
+import com.hotelreservation.dto.PageResponse;
+import com.hotelreservation.dto.hotel.HotelResponse;
+import com.hotelreservation.dto.reservation.HotelReservationResponse;
+import com.hotelreservation.dto.reservation.ReservationResponse;
+import com.hotelreservation.service.FrontDeskService;
+import com.hotelreservation.service.HotelService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDate;
+
+@Tag(name = "Hotel management", description = "Managers see only their own hotels, admins all of them")
+@RestController
+@RequestMapping("/api/v1/manager/hotels")
+@PreAuthorize("hasAnyRole('HOTEL_MANAGER','ADMIN')")
+@RequiredArgsConstructor
+public class ManagerController {
+
+    private final HotelService hotelService;
+    private final FrontDeskService frontDeskService;
+
+    @Operation(summary = "Hotels you manage")
+    @GetMapping
+    public ResponseEntity<PageResponse<HotelResponse>> hotels(@RequestParam(defaultValue = "0") @Min(0) int page,
+                                                              @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size) {
+        return ResponseEntity.ok(hotelService.managed(page, size));
+    }
+
+    @Operation(summary = "Reservations of a hotel, by arrival date",
+            description = "Stays that touch any day of the period. Without dates: today only.")
+    @GetMapping("/{hotelId}/reservations")
+    public ResponseEntity<PageResponse<HotelReservationResponse>> reservations(
+            @PathVariable Long hotelId,
+            @RequestParam(required = false) LocalDate from,
+            @RequestParam(required = false) LocalDate to,
+            @RequestParam(required = false) ReservationStatus status,
+            @RequestParam(defaultValue = "0") @Min(0) int page,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        LocalDate start = from != null ? from : to != null ? to : LocalDate.now();
+        return ResponseEntity.ok(frontDeskService.list(hotelId, start, to != null ? to : start, status, page, size));
+    }
+
+    @Operation(summary = "Check a guest in, on any day of their stay")
+    @PostMapping("/{hotelId}/reservations/{id}/check-in")
+    public ResponseEntity<ReservationResponse> checkIn(@PathVariable Long hotelId, @PathVariable Long id) {
+        return ResponseEntity.ok(frontDeskService.checkIn(hotelId, id));
+    }
+
+    @Operation(summary = "Check a guest out; nights left are put back on sale, without a refund")
+    @PostMapping("/{hotelId}/reservations/{id}/check-out")
+    public ResponseEntity<ReservationResponse> checkOut(@PathVariable Long hotelId, @PathVariable Long id) {
+        return ResponseEntity.ok(frontDeskService.checkOut(hotelId, id));
+    }
+}
