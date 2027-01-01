@@ -6,7 +6,8 @@ import { useUser } from '../session/useUser.ts'
 import { Button, buttonClass, Notice } from '../ui/controls.tsx'
 import { EMPTY_HOTEL, hotelErrors, tidyHotel, type HotelForm } from './forms.ts'
 import { HotelFields } from './HotelFields.tsx'
-import { checkDraft, createHotel, forgetDraft, sendAgain, type Draft, type Outcome } from './newHotel.ts'
+import { createHotel, hotelDrafts, type HotelOutcome } from './newHotel.ts'
+import { Unfinished } from './Unfinished.tsx'
 
 export function Component() {
   const user = useUser()
@@ -23,15 +24,25 @@ function NewHotel({ email }: { email: string }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   // A hotel whose answer never came, maybe before this page was loaded.
-  const earlier = useQuery({ queryKey: ['manage', 'new-hotel', email], queryFn: () => checkDraft(email), staleTime: 0, gcTime: 0, refetchOnWindowFocus: false })
+  const earlier = useQuery({ queryKey: ['manage', 'new-hotel', email], queryFn: () => hotelDrafts.check(email), staleTime: 0, gcTime: 0, refetchOnWindowFocus: false })
 
-  function settled(outcome: Outcome | null) {
+  function settled(outcome: HotelOutcome | null) {
     void queryClient.invalidateQueries({ queryKey: ['manage', 'hotels'] })
     if (outcome?.kind === 'created') void navigate(`/manage/hotels/${outcome.id}/rooms`, { replace: true, state: { created: true } })
     else if (outcome?.kind !== 'exists') queryClient.setQueryData(['manage', 'new-hotel', email], outcome)
   }
 
-  if (earlier.data?.kind === 'unsure') return <Unfinished email={email} draft={earlier.data.draft} onSettled={settled} />
+  if (earlier.data?.kind === 'unsure') {
+    const { name, city } = earlier.data.draft.form
+    return (
+      <Unfinished title="We don't know if your hotel was added" drafts={hotelDrafts} draftKey={email} onSettled={settled}>
+        <p className="wrap-break-word">
+          The connection broke while we were adding “<bdi>{name}</bdi>” in {city}. We looked through all your hotels and it is not there so far.
+        </p>
+        <p className="mt-2">If you send it again although it was only slow, you will have it twice.</p>
+      </Unfinished>
+    )
+  }
   if (earlier.data?.kind === 'created') {
     return (
       <Notice title="Your hotel has been created" action={<Link to={`/manage/hotels/${earlier.data.id}/rooms`} className={buttonClass()}>Add its rooms</Link>}>
@@ -51,7 +62,7 @@ function NewHotel({ email }: { email: string }) {
   return <NewHotelForm email={email} onSettled={settled} />
 }
 
-function NewHotelForm({ email, onSettled }: { email: string; onSettled: (outcome: Outcome | null) => void }) {
+function NewHotelForm({ email, onSettled }: { email: string; onSettled: (outcome: HotelOutcome | null) => void }) {
   const [form, setForm] = useState<HotelForm>(EMPTY_HOTEL)
   const [checked, setChecked] = useState(false)
   const errors = checked ? hotelErrors(form) : {}
@@ -99,41 +110,5 @@ function NewHotelForm({ email, onSettled }: { email: string; onSettled: (outcome
         </Link>
       </div>
     </form>
-  )
-}
-
-function Unfinished({ email, draft, onSettled }: { email: string; draft: Draft; onSettled: (outcome: Outcome | null) => void }) {
-  const settle = useMutation({
-    mutationFn: async (what: 'look' | 'send' | 'forget') => {
-      if (what === 'forget') return forgetDraft(email).then(() => null)
-      return what === 'look' ? checkDraft(email) : sendAgain(email)
-    },
-    onSuccess: onSettled,
-  })
-  return (
-    <Notice
-      title="We don't know if your hotel was added"
-      action={
-        <div className="flex flex-wrap justify-center gap-3">
-          <Button disabled={settle.isPending} onClick={() => settle.mutate('look')}>
-            Look again
-          </Button>
-          <Button variant="secondary" disabled={settle.isPending} onClick={() => settle.mutate('send')}>
-            Send it again
-          </Button>
-          <Button variant="secondary" disabled={settle.isPending} onClick={() => settle.mutate('forget')}>
-            Forget it
-          </Button>
-        </div>
-      }
-    >
-      <p className="wrap-break-word">
-        The connection broke while we were adding “<bdi>{draft.form.name}</bdi>” in {draft.form.city}. We looked through all your hotels and it is not there so far.
-      </p>
-      <p className="mt-2">If you send it again although it was only slow, you will have it twice.</p>
-      <p role="status" className="mt-3 text-sm font-medium">
-        {settle.isPending ? 'One moment…' : settle.error ? describe(settle.error) : settle.data?.kind === 'unsure' ? 'It is still not there.' : ''}
-      </p>
-    </Notice>
   )
 }

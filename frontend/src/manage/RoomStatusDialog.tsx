@@ -8,7 +8,7 @@ import { RESERVATION_STATUS, ROOM_STATUS } from '../lib/labels.ts'
 import { Button } from '../ui/controls.tsx'
 import { Modal } from '../ui/Modal.tsx'
 import type { Room } from './forms.ts'
-import { roomCalendarQuery, TIMEOUT_MS } from './queries.ts'
+import { aheadQuery, TIMEOUT_MS } from './queries.ts'
 
 type Block = components['schemas']['CalendarBlock']
 type Status = Room['status']
@@ -25,7 +25,7 @@ interface Props {
 export function RoomStatusDialog({ hotelId, room, onDone, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [status, setStatus] = useState<Status>(room.status)
-  const calendar = useQuery(roomCalendarQuery(hotelId))
+  const calendar = useQuery(aheadQuery(hotelId))
   const save = useMutation({
     // Sending the same status twice changes nothing, so after a lost answer it can simply be sent again.
     mutationFn: () =>

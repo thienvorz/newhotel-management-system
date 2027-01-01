@@ -57,14 +57,15 @@ function Frame({ id, tab, children }: Props & { id: number }) {
         <bdi>{name}</bdi>
       </h1>
       {hotel && <p className="text-slate-600">{hotel.city}</p>}
-      {hotel ? (
-        <nav aria-label="Hotel" className="mt-4 mb-6 flex flex-wrap border-b border-slate-300">
-          <NavLink to={`/manage/hotels/${id}`} end className={tabClass}>Bookings</NavLink>
-          <NavLink to={`/manage/hotels/${id}/rooms`} className={tabClass}>Rooms</NavLink>
-          <NavLink to={`/manage/hotels/${id}/details`} className={tabClass}>Details</NavLink>
-        </nav>
-      ) : (
-        <p className="mt-4 mb-6 rounded-xl bg-orange-50 p-4 text-sm text-orange-950 ring-1 ring-orange-200">
+      <nav aria-label="Hotel" className="mt-4 mb-6 flex flex-wrap border-b border-slate-300">
+        <NavLink to={`/manage/hotels/${id}`} end className={tabClass}>Bookings</NavLink>
+        <NavLink to={`/manage/hotels/${id}/calendar`} className={tabClass}>Calendar</NavLink>
+        <NavLink to={`/manage/hotels/${id}/flash-sales`} className={tabClass}>Flash sales</NavLink>
+        {hotel && <NavLink to={`/manage/hotels/${id}/rooms`} className={tabClass}>Rooms</NavLink>}
+        {hotel && <NavLink to={`/manage/hotels/${id}/details`} className={tabClass}>Details</NavLink>}
+      </nav>
+      {!hotel && (
+        <p className="mb-6 rounded-xl bg-orange-50 p-4 text-sm text-orange-950 ring-1 ring-orange-200">
           This hotel is closed and is no longer in your list. Guests who had booked can still be checked in and out here: save the address of this page, as there is no
           other way back to it.
         </p>

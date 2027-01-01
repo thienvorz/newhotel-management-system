@@ -56,7 +56,7 @@ src/
 ├── booking/    # xác nhận và gửi đơn, chống đơn trùng
 ├── flash/      # flash sale: hàng đợi, tới lượt, mua
 ├── trips/      # đơn của tôi, chờ thanh toán, huỷ
-├── manage/     # manager: khách sạn, phòng, đơn, check-in, check-out
+├── manage/     # manager: khách sạn, phòng, đơn, check-in, check-out, lịch phòng, flash sale
 ├── admin/      # số liệu cho admin
 ├── lib/        # ngày, tiền, nhãn, khoá giữa các tab
 └── ui/         # thành phần dùng chung

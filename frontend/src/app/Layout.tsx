@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router'
 import { logout } from '../session/session.ts'
 import { useUser } from '../session/useUser.ts'
@@ -15,7 +15,8 @@ export function Layout() {
   const [leaving, setLeaving] = useState(false)
 
   // A new page announces nothing by itself in a single-page app: move the focus there, as a page load would.
-  useEffect(() => {
+  // Before the effects of the page itself, which may have something better to focus, such as a message.
+  useLayoutEffect(() => {
     if (firstPage.current === pathname) return
     firstPage.current = ''
     main.current?.focus({ preventScroll: true })

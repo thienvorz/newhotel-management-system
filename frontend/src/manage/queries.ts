@@ -2,7 +2,8 @@ import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { api, unwrap } from '../api/client.ts'
 import { ApiFailure } from '../api/failure.ts'
 import type { components } from '../api/schema'
-import { serverOffset } from '../flash/clock.ts'
+import { pageTime, serverOffset } from '../flash/clock.ts'
+import { timed } from '../flash/queries.ts'
 import { addDays, serverToday, type Day } from '../lib/dates.ts'
 import { MAX_DAYS, type BookingFilter } from './filter.ts'
 import { byRoomNumber, type Hotel } from './forms.ts'
@@ -52,7 +53,7 @@ export const hotelQuery = (id: number) =>
           if (isMissing(error)) return null
           throw error
         }),
-        unwrap(api.GET('/api/v1/manager/hotels/{hotelId}/flash-sales', { params: { path: { hotelId: id }, query: { page: 0, size: 1 } }, signal })),
+        unwrap(readSales(id, 0, 1, signal)),
       ])
       return hotel
     },
@@ -78,16 +79,39 @@ export const bookingsQuery = (hotelId: number, filter: BookingFilter) =>
     placeholderData: keepPreviousData,
   })
 
-/** Who has this room from today on, for as far as the API looks ahead. */
-export const roomCalendarQuery = (hotelId: number, today = serverToday()) =>
+export const calendarQuery = (hotelId: number, from: Day, to: Day) =>
   queryOptions({
-    queryKey: ['manage', hotelId, 'calendar', today],
-    queryFn: ({ signal }) =>
-      unwrap(
-        api.GET('/api/v1/manager/hotels/{hotelId}/calendar', { params: { path: { hotelId }, query: { from: today, to: addDays(today, MAX_DAYS) } }, signal }),
-      ),
-    staleTime: 0,
+    queryKey: ['manage', hotelId, 'calendar', from, to],
+    queryFn: ({ signal }) => unwrap(api.GET('/api/v1/manager/hotels/{hotelId}/calendar', { params: { path: { hotelId }, query: { from, to } }, signal })),
   })
+
+/** Who has the rooms from today on, for as far as the API looks ahead. */
+export const aheadQuery = (hotelId: number, today = serverToday()) => calendarQuery(hotelId, today, addDays(today, MAX_DAYS))
+
+/** Newest first, in pages. */
+export const readSales = (hotelId: number, page: number, size: number, signal = timeout()) =>
+  api.GET('/api/v1/manager/hotels/{hotelId}/flash-sales', { params: { path: { hotelId }, query: { page, size } }, signal })
+
+export const allSales = (hotelId: number, signal?: AbortSignal) => everyOne((page) => unwrap(readSales(hotelId, page, 50, signal)))
+
+export const salesQuery = (hotelId: number, page: number) =>
+  queryOptions({
+    queryKey: ['manage', hotelId, 'sales', page],
+    queryFn: async ({ signal }) => {
+      const answer = await readSales(hotelId, page, 20, signal)
+      const toPageTime = pageTime(answer.response)
+      const { content, totalPages, totalElements } = await unwrap(Promise.resolve(answer))
+      return { totalPages, totalElements, sales: content.map((sale) => timed(sale, toPageTime)) }
+    },
+    placeholderData: keepPreviousData,
+  })
+
+/** The rooms that can go on sale for these nights: in use and free on all of them. With the server's clock. */
+export async function readFreeRooms(hotelId: number, { checkIn, checkOut }: { checkIn: Day; checkOut: Day }, signal = timeout()) {
+  const answer = await api.GET('/api/v1/hotels/{hotelId}/rooms', { params: { path: { hotelId }, query: { checkIn, checkOut } }, signal })
+  const offset = serverOffset(answer.response)
+  return { rooms: (await unwrap(Promise.resolve(answer))).sort(byRoomNumber), offset }
+}
 
 /** What is still going on in a hotel. Counted by the server, or over all pages: none of these lists fits on one. */
 export const ongoingQuery = (hotelId: number, today = serverToday()) =>
@@ -98,10 +122,7 @@ export const ongoingQuery = (hotelId: number, today = serverToday()) =>
         (await readBookings(hotelId, { from, to, status, page: 0 }, 1, signal)).totalElements
       const openSales = async () => {
         let open = 0
-        const pages = everyOne((page) =>
-          unwrap(api.GET('/api/v1/manager/hotels/{hotelId}/flash-sales', { params: { path: { hotelId }, query: { page, size: 50 } }, signal })),
-        )
-        for await (const sale of pages) if (Date.parse(sale.endsAt) > Date.now()) open++
+        for await (const sale of allSales(hotelId, signal)) if (Date.parse(sale.endsAt) > Date.now()) open++
         return open
       }
       const yearOn = addDays(today, MAX_DAYS)
