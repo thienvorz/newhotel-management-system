@@ -1,6 +1,7 @@
 package com.hotelreservation.repository;
 
 import com.hotelreservation.domain.RoomInventory;
+import com.hotelreservation.dto.hotel.CalendarBlock;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 import org.springframework.data.domain.Limit;
@@ -29,6 +30,21 @@ public interface RoomInventoryRepository extends JpaRepository<RoomInventory, Lo
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from RoomInventory i where i.roomId = :roomId and i.stayDate in :dates order by i.stayDate")
     List<RoomInventory> lockForDates(@Param("roomId") Long roomId, @Param("dates") List<LocalDate> dates);
+
+    /**
+     * The taken nights of a hotel's rooms, from {@code from} to {@code to}. A reservation or a sale
+     * takes nights in a row and never gives one back in the middle, so the first and last tell all.
+     */
+    @Query("""
+            select new com.hotelreservation.dto.hotel.CalendarBlock(
+                i.roomId, min(i.stayDate), max(i.stayDate), r.id, r.status, u.fullName, s.id, s.name)
+            from RoomInventory i join Room m on m.id = i.roomId
+            left join Reservation r on r.id = i.reservationId left join User u on u.id = r.customerId
+            left join FlashSale s on s.id = i.flashSaleId
+            where m.hotel.id = :hotelId and i.booked = true and i.stayDate between :from and :to
+            group by i.roomId, r.id, r.status, u.fullName, s.id, s.name
+            order by i.roomId, min(i.stayDate)""")
+    List<CalendarBlock> findBlocks(@Param("hotelId") Long hotelId, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     /**
      * Takes every night of the given rooms for a flash sale, in one statement so no booking can slip
