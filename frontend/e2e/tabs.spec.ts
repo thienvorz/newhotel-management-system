@@ -5,6 +5,7 @@ const TABS = 4
 // The real backend ends every session if a refresh token is used twice, so still being signed in
 // at the end is the proof. Repeated, because a race may go well once.
 test('tabs whose requests all fail at once refresh the session once', async ({ page, context, customer }) => {
+  expect(customer).toBeTruthy()
   const tabs = [page, ...(await Promise.all(Array.from({ length: TABS - 1 }, () => context.newPage())))]
   await Promise.all(tabs.map((tab) => tab.goto('/')))
 
@@ -24,16 +25,17 @@ test('tabs whose requests all fail at once refresh the session once', async ({ p
     context.off('response', count)
     await context.unroute('**/api/v1/reservations/me')
   }
-  await expect(page.getByText(customer)).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Account: E2E Guest' })).toBeVisible()
 })
 
 test('signing out in one tab signs out the others', async ({ page, context, customer }) => {
+  expect(customer).toBeTruthy()
   const other = await context.newPage()
   await other.goto('/my-bookings')
-  await expect(other.getByText(customer)).toBeVisible()
+  await expect(other.getByRole('link', { name: 'Account: E2E Guest' })).toBeVisible()
   await page.getByRole('button', { name: 'Sign out' }).click()
   await expect(other).toHaveURL('/sign-in')
-  await expect(other.getByText(customer)).toHaveCount(0)
+  await expect(other.getByRole('link', { name: 'Account: E2E Guest' })).toHaveCount(0)
 })
 
 test('signing in in one tab signs in the others', async ({ page, context, customer }) => {
@@ -44,7 +46,7 @@ test('signing in in one tab signs in the others', async ({ page, context, custom
   await page.getByLabel('Email').fill(customer)
   await page.getByLabel('Password').fill('matkhau-e2e')
   await page.getByRole('button', { name: 'Sign in' }).click()
-  await expect(other.getByText(customer)).toBeVisible()
+  await expect(other.getByRole('link', { name: 'Account: E2E Guest' })).toBeVisible()
   await expect(other).toHaveURL('/')
 })
 

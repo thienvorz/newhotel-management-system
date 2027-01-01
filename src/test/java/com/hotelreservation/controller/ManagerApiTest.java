@@ -59,16 +59,16 @@ class ManagerApiTest extends AbstractIntegrationTest {
         rivalHotel = hotel("Theirs", user(rivalEmail));
         room = room(hotel, "101");
         rivalRoom = room(rivalHotel, "101");
-        owner = jwtService.generateAccessToken(ownerEmail, "HOTEL_MANAGER");
-        rival = jwtService.generateAccessToken(rivalEmail, "HOTEL_MANAGER");
-        customer = jwtService.generateAccessToken("customer@hotel.com", "CUSTOMER");
+        owner = jwtService.generateAccessToken(ownerEmail, "HOTEL_MANAGER", 0);
+        rival = jwtService.generateAccessToken(rivalEmail, "HOTEL_MANAGER", 0);
+        customer = jwtService.generateAccessToken("customer@hotel.com", "CUSTOMER", 0);
     }
 
     @Test
     void managersListOnlyTheirOwnHotels() throws Exception {
         send(GET, "/api/v1/manager/hotels", owner, null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[*].name").value(contains("Mine")));
-        send(GET, "/api/v1/manager/hotels?size=1", jwtService.generateAccessToken("admin@hotel.com", "ADMIN"), null)
+        send(GET, "/api/v1/manager/hotels?size=1", jwtService.generateAccessToken("admin@hotel.com", "ADMIN", 0), null)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(greaterThan(2)));
         send(GET, "/api/v1/manager/hotels?size=1000", owner, null).andExpect(status().isBadRequest());
     }

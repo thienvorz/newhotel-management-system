@@ -1,10 +1,11 @@
 {
-  "index.html": 117,
+  "index.html": 122,
   "src/search/HomePage.tsx": 127,
   "src/search/SearchPage.tsx": 130,
   "src/hotel/HotelPage.tsx": 128,
-  "src/session/LoginPage.tsx": 119,
-  "src/session/RegisterPage.tsx": 119,
+  "src/session/LoginPage.tsx": 124,
+  "src/session/RegisterPage.tsx": 124,
+  "src/account/AccountPage.tsx": 126,
   "src/booking/BookPage.tsx": 130,
   "src/trips/TripsPage.tsx": 129,
   "src/trips/TripPage.tsx": 128,
@@ -19,5 +20,5 @@
   "src/manage/RoomsPage.tsx": 133,
   "src/manage/DetailsPage.tsx": 133,
   "src/admin/DashboardPage.tsx": 124,
-  "src/ui/StayCalendar.tsx": 140
+  "src/ui/StayCalendar.tsx": 142
 }

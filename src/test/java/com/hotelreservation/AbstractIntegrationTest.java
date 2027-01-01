@@ -7,6 +7,8 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.lifecycle.Startables;
 
+import java.util.Map;
+
 /**
  * Base class spinning up real Postgres + Redis via Testcontainers so integration
  * tests exercise the actual persistence and locking stack, not H2 stand-ins.
@@ -25,8 +27,14 @@ public abstract class AbstractIntegrationTest {
 
     protected static final GenericContainer<?> redis = new GenericContainer<>("redis:7-alpine").withExposedPorts(6379);
 
+    /** Any S3-compatible server would do; this one needs 13 MB of memory. */
+    static final GenericContainer<?> imageStorage = new GenericContainer<>("versity/versitygw:v1.12.0")
+            .withEnv(Map.of("ROOT_ACCESS_KEY", "hotel", "ROOT_SECRET_KEY", "hotel_pass",
+                    "VGW_BACKEND", "posix", "VGW_BACKEND_ARG", "/tmp"))
+            .withExposedPorts(7070);
+
     static {
-        Startables.deepStart(postgres, redis).join();
+        Startables.deepStart(postgres, redis, imageStorage).join();
     }
 
     @DynamicPropertySource
@@ -36,6 +44,7 @@ public abstract class AbstractIntegrationTest {
         registry.add("spring.datasource.password", postgres::getPassword);
         registry.add("spring.data.redis.host", redis::getHost);
         registry.add("spring.data.redis.port", () -> redis.getMappedPort(6379));
+        registry.add("app.images.storage.endpoint", () -> "http://" + imageStorage.getHost() + ":" + imageStorage.getMappedPort(7070));
         // No broker here: don't spend minutes of context startup and shutdown waiting for one.
         // Tests that publish events must mock EventPublisher.
         registry.add("spring.kafka.listener.auto-startup", () -> false);

@@ -98,7 +98,7 @@ class BookingValidationTest extends AbstractIntegrationTest {
 
     private ResultActions book(int guests, LocalDate checkIn, LocalDate checkOut) throws Exception {
         return mockMvc.perform(post("/api/v1/reservations")
-                .header("Authorization", "Bearer " + jwtService.generateAccessToken("customer@hotel.com", "CUSTOMER"))
+                .header("Authorization", "Bearer " + jwtService.generateAccessToken("customer@hotel.com", "CUSTOMER", 0))
                 .contentType(MediaType.APPLICATION_JSON).content("""
                         {"roomId":%d,"checkIn":"%s","checkOut":"%s","guests":%d,"gateway":"STRIPE"}"""
                         .formatted(roomId, checkIn, checkOut, guests)));

@@ -14,6 +14,7 @@ erDiagram
     ROOMS ||--o{ RESERVATIONS : "booked as"
     RESERVATIONS ||--|| PAYMENTS : "paid via"
     HOTELS ||--o{ FLASH_SALES : runs
+    IMAGES |o--o| USERS : "photo of"
     FLASH_SALES |o--o{ ROOM_INVENTORY : holds
     FLASH_SALES |o--o{ RESERVATIONS : "sold in"
 
@@ -24,6 +25,13 @@ erDiagram
         string full_name
         string role
         boolean enabled
+        string phone
+        uuid photo_id FK
+        int session_epoch
+    }
+    IMAGES {
+        uuid id PK
+        timestamptz created_at
     }
     HOTELS {
         bigint id PK

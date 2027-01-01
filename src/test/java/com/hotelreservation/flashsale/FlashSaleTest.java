@@ -80,7 +80,7 @@ class FlashSaleTest extends AbstractIntegrationTest {
 
     @BeforeEach
     void createHotel() {
-        manager = jwtService.generateAccessToken("manager@hotel.com", "HOTEL_MANAGER");
+        manager = jwtService.generateAccessToken("manager@hotel.com", "HOTEL_MANAGER", 0);
         hotel = insert("INSERT INTO hotels (name, city, star_rating, manager_id) VALUES ('Flash', 'Hue', 3, 2) RETURNING id");
     }
 
@@ -124,7 +124,7 @@ class FlashSaleTest extends AbstractIntegrationTest {
     @Test
     void onlyTheHotelsManagerRunsItsSales() throws Exception {
         Long rivalId = insert("INSERT INTO users (email, password, full_name, role) VALUES (?, 'x', 'Rival', 'HOTEL_MANAGER') RETURNING id", UUID.randomUUID() + "@x.com");
-        String rival = jwtService.generateAccessToken(jdbc.queryForObject("SELECT email FROM users WHERE id = ?", String.class, rivalId), "HOTEL_MANAGER");
+        String rival = jwtService.generateAccessToken(jdbc.queryForObject("SELECT email FROM users WHERE id = ?", String.class, rivalId), "HOTEL_MANAGER", 0);
         Long rivalHotel = insert("INSERT INTO hotels (name, city, star_rating, manager_id) VALUES ('Rival', 'Hue', 3, ?) RETURNING id", rivalId);
         Long sale = openSale(1);
 
@@ -415,7 +415,7 @@ class FlashSaleTest extends AbstractIntegrationTest {
     }
 
     private String token(Long customer) {
-        return jwtService.generateAccessToken(jdbc.queryForObject("SELECT email FROM users WHERE id = ?", String.class, customer), "CUSTOMER");
+        return jwtService.generateAccessToken(jdbc.queryForObject("SELECT email FROM users WHERE id = ?", String.class, customer), "CUSTOMER", 0);
     }
 
     private long count(String sql, Object... args) {

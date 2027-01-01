@@ -229,7 +229,7 @@ class PaymentFlowTest extends AbstractIntegrationTest {
     @Test
     void customersSeeOnlyTheirOwnReservation() throws Exception {
         ReservationResponse held = book();
-        String owner = jwtService.generateAccessToken("customer@hotel.com", "CUSTOMER");
+        String owner = jwtService.generateAccessToken("customer@hotel.com", "CUSTOMER", 0);
         mockMvc.perform(get("/api/v1/reservations/" + held.id()).header("Authorization", "Bearer " + owner))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("PAYMENT_PENDING"));
 

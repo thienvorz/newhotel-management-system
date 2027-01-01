@@ -1,10 +1,25 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, ScrollRestoration, useLocation, useNavigate } from 'react-router'
 import { logout } from '../session/session.ts'
+import { useProfile } from '../account/queries.ts'
+import type { User } from '../session/user.ts'
 import { useUser } from '../session/useUser.ts'
+import { Avatar } from '../ui/Avatar.tsx'
 import { LINKS } from './roles.ts'
 
 const linkClass = 'inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-white sm:px-3 hover:bg-navy-800'
+
+function AccountLink({ user }: { user: User }) {
+  const { data: profile } = useProfile(user.email)
+  const name = profile?.fullName ?? user.email
+  return (
+    <NavLink to="/account" className={`${linkClass} gap-2`}>
+      <Avatar name={name} photoId={profile?.photoId} size="small" />
+      <span className="sr-only">Account: </span>
+      <span className="max-w-40 truncate max-md:sr-only">{name}</span>
+    </NavLink>
+  )
+}
 
 export function Layout() {
   const user = useUser()
@@ -56,7 +71,7 @@ export function Layout() {
                     {label}
                   </NavLink>
                 ))}
-                <span className="hidden max-w-48 truncate px-2 text-sm text-navy-200 md:inline">{user.email}</span>
+                <AccountLink user={user} />
                 <button type="button" className={linkClass} onClick={() => void signOut()} disabled={leaving}>
                   Sign out
                 </button>

@@ -7,7 +7,9 @@ import com.hotelreservation.dto.auth.AuthResponse;
 import com.hotelreservation.dto.auth.LoginRequest;
 import com.hotelreservation.dto.auth.RefreshRequest;
 import com.hotelreservation.dto.auth.RegisterRequest;
+import com.hotelreservation.dto.me.ChangePasswordRequest;
 import com.hotelreservation.exception.BusinessException;
+import com.hotelreservation.exception.ResourceNotFoundException;
 import com.hotelreservation.repository.RefreshTokenRepository;
 import com.hotelreservation.repository.UserRepository;
 import com.hotelreservation.security.JwtService;
@@ -100,13 +102,35 @@ public class AuthService {
         refreshTokenRepository.deleteByToken(req.refreshToken());
     }
 
+    /**
+     * Ends every session, because people change their password when they fear someone else knows
+     * it, and starts a new one for the caller. Guesses at the current password count as failed logins.
+     */
+    @Transactional
+    public AuthResponse changePassword(String email, ChangePasswordRequest req, String address) {
+        // The same lock as refresh(), so no session can be renewed past the change.
+        User user = userRepository.findByEmailForUpdate(email)
+                .orElseThrow(() -> new ResourceNotFoundException("This account no longer exists"));
+        loginRateLimiter.limit(email, address, () -> {
+            if (!passwordEncoder.matches(req.currentPassword(), user.getPassword())) {
+                // Not 401: that means "sign in again", and the session is fine.
+                throw new BusinessException("The current password is wrong", HttpStatus.UNPROCESSABLE_ENTITY);
+            }
+            return user;
+        });
+        user.setPassword(passwordEncoder.encode(req.newPassword()));
+        user.setSessionEpoch(user.getSessionEpoch() + 1);
+        refreshTokenRepository.deleteAllForUser(user.getId()); // not revoked: using one isn't a sign of theft
+        return issueTokens(user);
+    }
+
     /** One message for every reason, so a stolen token reveals nothing about the account. */
     private BusinessException invalidRefreshToken() {
         return new BusinessException("Please sign in again", HttpStatus.UNAUTHORIZED);
     }
 
     private AuthResponse issueTokens(User user) {
-        String accessToken = jwtService.generateAccessToken(user.getEmail(), user.getRole().name());
+        String accessToken = jwtService.generateAccessToken(user.getEmail(), user.getRole().name(), user.getSessionEpoch());
         String refreshToken = UUID.randomUUID().toString() + UUID.randomUUID();
         refreshTokenRepository.save(RefreshToken.builder()
                 .user(user)

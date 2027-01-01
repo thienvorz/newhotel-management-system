@@ -12,7 +12,7 @@ class JwtServiceTest {
 
     @Test
     void generatesAndValidatesToken() {
-        String token = jwtService.generateAccessToken("user@hotel.com", "CUSTOMER");
+        String token = jwtService.generateAccessToken("user@hotel.com", "CUSTOMER", 0);
         assertThat(jwtService.isValid(token)).isTrue();
         assertThat(jwtService.extractUsername(token)).isEqualTo("user@hotel.com");
     }

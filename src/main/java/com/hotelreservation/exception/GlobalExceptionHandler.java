@@ -19,6 +19,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 
 import java.time.Instant;
 import java.util.HashMap;
@@ -76,10 +78,15 @@ public class GlobalExceptionHandler {
                 .body(build(ex.getStatus(), ex.getMessage(), req, null).getBody());
     }
 
-    /** Broken JSON, or text where a number or date belongs. The details name our internal classes. */
-    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
+    /** Broken JSON or upload, or text where a number or date belongs. The details name our internal classes. */
+    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class, MultipartException.class})
     public ResponseEntity<ApiError> handleUnreadable(HttpServletRequest req) {
         return build(HttpStatus.BAD_REQUEST, "The request is not valid", req, null);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiError> handleTooLarge(HttpServletRequest req) {
+        return build(HttpStatus.PAYLOAD_TOO_LARGE, "The file may be at most 10 MB", req, null);
     }
 
     @ExceptionHandler(OptimisticLockingFailureException.class)

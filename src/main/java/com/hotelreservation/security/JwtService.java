@@ -24,11 +24,11 @@ public class JwtService {
         this.accessExpirationMs = accessExpirationMs;
     }
 
-    public String generateAccessToken(String subject, String role) {
+    public String generateAccessToken(String subject, String role, int sessionEpoch) {
         Date now = new Date();
         return Jwts.builder()
                 .subject(subject)
-                .claims(Map.of("role", role))
+                .claims(Map.of("role", role, "epoch", sessionEpoch))
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + accessExpirationMs))
                 .signWith(key)
@@ -37,6 +37,11 @@ public class JwtService {
 
     public String extractUsername(String token) {
         return extractClaim(token, Claims::getSubject);
+    }
+
+    public int extractSessionEpoch(String token) {
+        Integer epoch = extractClaim(token, claims -> claims.get("epoch", Integer.class));
+        return epoch == null ? 0 : epoch; // issued before tokens had one
     }
 
     public boolean isValid(String token) {

@@ -66,7 +66,7 @@ class HotelAuthorizationTest extends AbstractIntegrationTest {
 
     @Test
     void missingOrExpiredTokenIsUnauthorized() throws Exception {
-        String expired = new JwtService(jwtSecret, -1000).generateAccessToken("customer@hotel.com", "CUSTOMER");
+        String expired = new JwtService(jwtSecret, -1000).generateAccessToken("customer@hotel.com", "CUSTOMER", 0);
 
         send(GET, "/api/v1/reservations/me", expired, null).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401));
@@ -112,7 +112,7 @@ class HotelAuthorizationTest extends AbstractIntegrationTest {
 
     private String token(String email) {
         User user = userRepository.findByEmail(email).orElseThrow();
-        return jwtService.generateAccessToken(email, user.getRole().name());
+        return jwtService.generateAccessToken(email, user.getRole().name(), 0);
     }
 
     private ResultActions send(HttpMethod method, String url, String token, String body) throws Exception {

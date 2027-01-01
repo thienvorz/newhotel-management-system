@@ -42,6 +42,8 @@ npm run e2e
 docker compose -f e2e/docker-compose.yml down
 ```
 
+Chạy trên một stack khác thì phải đặt **cả hai** biến `E2E_URL` và `COMPOSE_PROJECT_NAME`: vài test ghi thẳng vào Postgres của project đó.
+
 Khi API của backend đổi: `npm run api`, hoặc `npm run api -- http://127.0.0.1:18082`.
 
 ## Cấu trúc
@@ -50,7 +52,8 @@ Khi API của backend đổi: `npm run api`, hoặc `npm run api -- http://127.0
 src/
 ├── api/        # client có type, làm mới phiên khi 401, lỗi
 ├── app/        # router, khung trang, phân quyền
-├── session/    # đăng nhập, token, đồng bộ nhiều tab
+├── session/    # đăng nhập, token, đồng bộ nhiều tab, đổi mật khẩu
+├── account/    # hồ sơ: ảnh, tên, số điện thoại, mật khẩu
 ├── search/     # tìm phòng
 ├── hotel/      # chi tiết khách sạn
 ├── booking/    # xác nhận và gửi đơn, chống đơn trùng
