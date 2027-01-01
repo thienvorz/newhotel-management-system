@@ -45,6 +45,12 @@ export async function signIn(page: Page, email: string, password = 'password123'
   await page.getByRole('button', { name: 'Sign in' }).click()
 }
 
+/** Leaving the page before the tokens are deleted would keep the session, so this waits until they are. */
+export async function signOut(page: Page) {
+  await page.getByRole('button', { name: 'Sign out' }).click()
+  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
+}
+
 export async function expectAccessible(page: Page) {
   await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))))
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']).analyze()

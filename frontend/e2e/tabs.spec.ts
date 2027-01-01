@@ -1,4 +1,4 @@
-import { expect, sendTogether, spoilAccessToken, test } from './fixtures.ts'
+import { expect, sendTogether, signOut, spoilAccessToken, test } from './fixtures.ts'
 
 const TABS = 4
 
@@ -37,8 +37,7 @@ test('signing out in one tab signs out the others', async ({ page, context, cust
 })
 
 test('signing in in one tab signs in the others', async ({ page, context, customer }) => {
-  await page.getByRole('button', { name: 'Sign out' }).click()
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
+  await signOut(page)
   const other = await context.newPage()
   await other.goto('/sign-in')
   await page.goto('/sign-in')

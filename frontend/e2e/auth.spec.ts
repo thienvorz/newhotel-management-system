@@ -1,8 +1,7 @@
-import { expect, PASSWORD, signIn, test } from './fixtures.ts'
+import { expect, PASSWORD, signIn, signOut, test } from './fixtures.ts'
 
 test('registers, signs out and signs in again', async ({ page, customer }) => {
-  await page.getByRole('button', { name: 'Sign out' }).click()
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
+  await signOut(page)
   await signIn(page, customer, PASSWORD)
   await expect(page.getByText(customer)).toBeVisible()
   await page.reload()
@@ -10,7 +9,7 @@ test('registers, signs out and signs in again', async ({ page, customer }) => {
 })
 
 test('explains what is wrong', async ({ page, customer }) => {
-  await page.getByRole('button', { name: 'Sign out' }).click()
+  await signOut(page)
   await signIn(page, customer, 'not-the-password')
   await expect(page.getByRole('alert')).toHaveText('Wrong email or password.')
 
@@ -25,8 +24,7 @@ test('explains what is wrong', async ({ page, customer }) => {
 })
 
 test('asks to sign in first, then goes to the page that was wanted', async ({ page, customer }) => {
-  await page.getByRole('button', { name: 'Sign out' }).click()
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
+  await signOut(page)
   await page.goto('/my-bookings')
   await expect(page).toHaveURL('/sign-in')
   await page.getByLabel('Email').fill(customer)
