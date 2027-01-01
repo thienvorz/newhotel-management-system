@@ -4,7 +4,7 @@ import { logout } from '../session/session.ts'
 import { useUser } from '../session/useUser.ts'
 import { LINKS } from './roles.ts'
 
-const linkClass = 'inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-white hover:bg-navy-800'
+const linkClass = 'inline-flex min-h-11 items-center rounded-lg px-2 text-sm font-medium text-white sm:px-3 hover:bg-navy-800'
 
 export function Layout() {
   const user = useUser()
@@ -44,6 +44,9 @@ export function Layout() {
           <nav aria-label="Main" className="flex flex-wrap items-center gap-1">
             <NavLink to="/hotels" end className={linkClass}>
               Find a room
+            </NavLink>
+            <NavLink to="/flash-sales" className={linkClass}>
+              Flash sales
             </NavLink>
             {user ? (
               <>

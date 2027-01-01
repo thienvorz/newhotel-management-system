@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
 import { ApiFailure, describe } from '../api/failure.ts'
+import type { components } from '../api/schema'
+import { saleOfQuery } from '../flash/queries.ts'
 import { hotelQuery, roomsQuery } from '../hotel/queries.ts'
 import { firstCheckIn, formatDay, nightsBetween } from '../lib/dates.ts'
 import { RESERVATION_STATUS, ROOM_TYPES } from '../lib/labels.ts'
-import { formatMoney } from '../lib/money.ts'
+import { formatMoney, stayTotal } from '../lib/money.ts'
 import { count } from '../lib/text.ts'
 import { useUser } from '../session/useUser.ts'
 import { Button, buttonClass, Notice } from '../ui/controls.tsx'
@@ -74,7 +76,6 @@ function TripDetails({ trip, email, offline }: { trip: Trip; email: string; offl
   const room = useQuery({ ...roomsQuery(trip.hotelId, null), select: (rooms) => rooms.find(({ id }) => id === trip.roomId) })
   const { title, text, color } = explain(trip)
   const waiting = trip.status === 'PAYMENT_PENDING'
-  const stay = `checkIn=${trip.checkIn}&checkOut=${trip.checkOut}&guests=${trip.guests}`
   const nights = nightsBetween(trip.checkIn, trip.checkOut)
 
   return (
@@ -112,22 +113,45 @@ function TripDetails({ trip, email, offline }: { trip: Trip; email: string; offl
           <Fact label="Booking number">#{trip.id}</Fact>
         </dl>
         <div className="mt-6 flex flex-wrap gap-3">
-          {wasNeverPaid(trip) && hotel.data && trip.checkIn >= firstCheckIn() && (
-            <>
-              <Link to={`/hotels/${trip.hotelId}/rooms/${trip.roomId}/book?${stay}`} className={buttonClass()}>
-                Book again
-              </Link>
-              <Link to={`/hotels/${trip.hotelId}?${stay}`} className={buttonClass('secondary')}>
-                Choose another room
-              </Link>
-            </>
-          )}
+          {wasNeverPaid(trip) && hotel.data && trip.checkIn >= firstCheckIn() && <TryAgain trip={trip} room={room.data} />}
           {canCancel(trip) && <CancelBooking trip={trip} email={email} />}
           <Link to="/my-bookings" className={buttonClass('secondary')}>
             All my bookings
           </Link>
         </div>
       </section>
+    </>
+  )
+}
+
+/**
+ * The way to another try, for as long as the room can be had like that. A room from a flash sale
+ * goes back to the sale while that is open, and costs its usual price afterwards.
+ */
+function TryAgain({ trip, room }: { trip: Trip; room: components['schemas']['RoomResponse'] | undefined }) {
+  const usualTotal = room && stayTotal(room.price, nightsBetween(trip.checkIn, trip.checkOut))
+  const wasCheaper = usualTotal !== undefined && trip.totalAmount < usualTotal
+  const sale = useQuery({ ...saleOfQuery(trip, room), enabled: wasCheaper })
+  const stay = `checkIn=${trip.checkIn}&checkOut=${trip.checkOut}&guests=${trip.guests}`
+
+  if (wasCheaper && sale.isPending) return null
+  if (sale.data) {
+    return (
+      <Link to={`/flash-sales/${sale.data.id}`} className={buttonClass()}>
+        Back to the flash sale
+      </Link>
+    )
+  }
+  return (
+    <>
+      {usualTotal !== undefined && (
+        <Link to={`/hotels/${trip.hotelId}/rooms/${trip.roomId}/book?${stay}`} className={buttonClass()}>
+          {usualTotal === trip.totalAmount ? 'Book again' : `Book again for ${formatMoney(usualTotal)}`}
+        </Link>
+      )}
+      <Link to={`/hotels/${trip.hotelId}?${stay}`} className={buttonClass('secondary')}>
+        Choose another room
+      </Link>
     </>
   )
 }

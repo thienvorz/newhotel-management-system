@@ -4,15 +4,16 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { ApiFailure, describe } from '../api/failure.ts'
 import { hotelQuery, roomsQuery } from '../hotel/queries.ts'
 import { formatDay, nightsBetween } from '../lib/dates.ts'
-import { GATEWAYS, ROOM_TYPES } from '../lib/labels.ts'
+import { ROOM_TYPES } from '../lib/labels.ts'
 import { formatMoney, stayTotal } from '../lib/money.ts'
 import { count } from '../lib/text.ts'
 import { parseCriteria, toParams } from '../search/criteria.ts'
 import { useUser } from '../session/useUser.ts'
-import { Button, buttonClass, inputClass, Notice } from '../ui/controls.tsx'
+import { Button, buttonClass, Notice } from '../ui/controls.tsx'
 import type { Stay } from '../ui/StayPicker.tsx'
 import type { Gateway, Intent } from './intents.ts'
 import { SendingPanel, UnsurePanel } from './OrderPanels.tsx'
+import { PaymentFields } from './PaymentFields.tsx'
 import { useOrder } from './useOrder.ts'
 
 export function Component() {
@@ -135,33 +136,7 @@ function BookPage({ email, hotelId, roomId, stay, wantedGuests }: Props) {
       </section>
 
       <div className="space-y-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6">
-        <div>
-          <label htmlFor="guests" className="mb-1 block text-sm font-medium text-slate-700">
-            Guests
-          </label>
-          <select id="guests" className={`${inputClass} max-w-48`} value={guests} disabled={sending} onChange={(e) => setGuests(Number(e.target.value))}>
-            {Array.from({ length: room.capacity }, (_, i) => (
-              <option key={i} value={i + 1}>
-                {count(i + 1, 'guest')}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <fieldset disabled={sending}>
-          <legend className="mb-1 text-sm font-medium text-slate-700">Pay with</legend>
-          <div className="grid gap-2 sm:grid-cols-3">
-            {(Object.keys(GATEWAYS) as Gateway[]).map((value) => (
-              <label
-                key={value}
-                className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl px-4 text-sm font-medium ring-1 ring-slate-300 ring-inset has-checked:bg-navy-50 has-checked:ring-2 has-checked:ring-navy-700"
-              >
-                <input type="radio" name="gateway" value={value} checked={gateway === value} onChange={() => setGateway(value)} className="size-4 accent-navy-700" />
-                {GATEWAYS[value]}
-              </label>
-            ))}
-          </div>
-        </fieldset>
+        <PaymentFields capacity={room.capacity} guests={guests} gateway={gateway} disabled={sending} onGuests={setGuests} onGateway={setGateway} />
 
         <p className="text-sm text-slate-600">Free cancellation until the day before check-in, with a full refund.</p>
 

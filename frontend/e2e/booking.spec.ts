@@ -1,7 +1,7 @@
-import type { APIRequestContext, Page, Route } from '@playwright/test'
+import type { Page, Route } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 import { addDays, serverToday } from '../src/lib/dates.ts'
-import { expect, expectAccessible, PASSWORD, test as base } from './fixtures.ts'
+import { expect, expectAccessible, loseAnswer, PASSWORD, test as base, tokenOf } from './fixtures.ts'
 
 interface Booking {
   id: number
@@ -33,12 +33,6 @@ const SETTLED = /Booking confirmed|Payment not completed/ // the simulated gatew
 const bookPath = (hotel: Hotel, room = 0) => `/hotels/${hotel.id}/rooms/${hotel.rooms[room as 0 | 1].id}/book${STAY}`
 const payButton = (page: Page) => page.getByRole('button', { name: /^Confirm and pay/ })
 
-async function tokenOf(request: APIRequestContext, email: string, password: string) {
-  const response = await request.post('/api/v1/auth/login', { data: { email, password } })
-  expect(response.ok()).toBe(true)
-  return { Authorization: `Bearer ${((await response.json()) as { accessToken: string }).accessToken}` }
-}
-
 const test = base.extend<{ hotel: Hotel; bookings: () => Promise<Booking[]> }>({
   hotel: async ({ request }, use) => {
     const headers = await tokenOf(request, 'manager@hotel.com', 'password123')
@@ -63,12 +57,6 @@ const test = base.extend<{ hotel: Hotel; bookings: () => Promise<Booking[]> }>({
     await use(async () => (await (await request.get('/api/v1/reservations/me', { headers })).json()) as Booking[])
   },
 })
-
-/** Carries out the request on the server but never tells the page. */
-async function loseAnswer(route: Route) {
-  await route.fetch()
-  await route.abort('connectionreset')
-}
 
 test('books a room, waits for the payment and finds it in the list @both', async ({ page, hotel, bookings }) => {
   await page.goto(`/hotels/${hotel.id}${STAY}`)
