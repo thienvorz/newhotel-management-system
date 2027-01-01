@@ -61,9 +61,6 @@ app:
     cache-enabled: true
     fresh-for: PT20S                           # after this, results are served while one request reloads them
     keep-for: PT1M                             # results older than this are never served
-  ratelimit:
-    capacity: 100
-    refill-per-minute: 100
 
 management:
   endpoints:

@@ -23,8 +23,4 @@ public interface RoomInventoryRepository extends JpaRepository<RoomInventory, Lo
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select i from RoomInventory i where i.roomId = :roomId and i.stayDate in :dates order by i.stayDate")
     List<RoomInventory> lockForDates(@Param("roomId") Long roomId, @Param("dates") List<LocalDate> dates);
-
-    @Query("select case when count(i) > 0 then true else false end " +
-           "from RoomInventory i where i.roomId = :roomId and i.stayDate in :dates and i.booked = true")
-    boolean existsBookedForDates(@Param("roomId") Long roomId, @Param("dates") List<LocalDate> dates);
 }
