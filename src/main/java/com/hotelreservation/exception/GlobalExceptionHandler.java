@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -34,6 +35,7 @@ public class GlobalExceptionHandler {
     private static final Map<String, BusinessException> CONSTRAINTS = Map.of(
             "rooms_hotel_id_room_number_key", new BusinessException("This hotel already has a room with that number", HttpStatus.CONFLICT),
             "users_email_key", new BusinessException("Email already registered", HttpStatus.CONFLICT),
+            "uq_reservations_checked_in_room", new BusinessException("The previous guest has not checked out of this room", HttpStatus.CONFLICT),
             "hotel_amenities_amenity_id_fkey", new BusinessException("Unknown amenity", HttpStatus.BAD_REQUEST));
 
     @ExceptionHandler(BusinessException.class)
@@ -78,6 +80,11 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ApiError> handleUnreadable(HttpServletRequest req) {
         return build(HttpStatus.BAD_REQUEST, "The request is not valid", req, null);
+    }
+
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<ApiError> handleSimultaneousEdit(HttpServletRequest req) {
+        return build(HttpStatus.CONFLICT, "Someone else changed this at the same time, please try again", req, null);
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)

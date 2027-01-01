@@ -63,7 +63,7 @@ class RedisOutageTest extends AbstractIntegrationTest {
     @Test
     void simultaneousBookingsStillHaveOneWinner() throws Exception {
         LocalDate checkIn = LocalDate.now().plusDays(10);
-        ReservationRequest request = new ReservationRequest(roomId, checkIn, checkIn.plusDays(2), 2, PaymentGateway.STRIPE);
+        ReservationRequest request = new ReservationRequest(roomId, checkIn, checkIn.plusDays(2), 2, PaymentGateway.STRIPE, null);
         int threads = 10;
         int winners = 0;
         List<Throwable> rejections = new ArrayList<>();

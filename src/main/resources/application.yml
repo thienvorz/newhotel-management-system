@@ -21,6 +21,7 @@ spring:
     open-in-view: false
     properties:
       hibernate:
+        default_batch_fetch_size: 50           # load images and amenities of a page of hotels together, not one by one
         jdbc:
           time_zone: UTC
         format_sql: true

@@ -13,6 +13,8 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
 
     List<Room> findByHotelId(Long hotelId);
 
+    Optional<Room> findByIdAndHotelId(Long id, Long hotelId);
+
     /** Loads the hotel in the same query, so booking doesn't pay for a second one. */
     @Query("select r from Room r join fetch r.hotel where r.id = :id")
     Optional<Room> findWithHotelById(@Param("id") Long id);

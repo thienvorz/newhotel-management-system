@@ -2,13 +2,18 @@ package com.hotelreservation.repository;
 
 import com.hotelreservation.domain.Reservation;
 import com.hotelreservation.domain.enums.ReservationStatus;
+import com.hotelreservation.dto.reservation.HotelReservationResponse;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,4 +32,14 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     List<Long> findExpiredIds(@Param("cutoff") Instant cutoff);
 
     long countByStatus(ReservationStatus status);
+
+    /** Stays that touch any day from {@code from} to {@code to}, arrivals and departures included. */
+    @Query("""
+            select new com.hotelreservation.dto.reservation.HotelReservationResponse(
+                r.id, r.roomId, m.roomNumber, u.fullName, u.email, r.checkIn, r.checkOut, r.guests, r.totalAmount, r.status)
+            from Reservation r join Room m on m.id = r.roomId join User u on u.id = r.customerId
+            where r.hotelId = :hotelId and r.checkIn <= :to and r.checkOut >= :from and r.status in :statuses
+            order by r.checkIn, r.id""")
+    Page<HotelReservationResponse> findForHotel(@Param("hotelId") Long hotelId, @Param("from") LocalDate from, @Param("to") LocalDate to,
+                                                @Param("statuses") Collection<ReservationStatus> statuses, Pageable pageable);
 }

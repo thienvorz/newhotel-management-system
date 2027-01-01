@@ -2,6 +2,7 @@ package com.hotelreservation.service;
 
 import com.hotelreservation.domain.Hotel;
 import com.hotelreservation.domain.User;
+import com.hotelreservation.dto.PageResponse;
 import com.hotelreservation.dto.hotel.HotelRequest;
 import com.hotelreservation.dto.hotel.HotelResponse;
 import com.hotelreservation.exception.ResourceNotFoundException;
@@ -12,6 +13,9 @@ import com.hotelreservation.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,6 +51,15 @@ public class HotelService {
     @Transactional(readOnly = true)
     public HotelResponse get(Long id) {
         return hotelMapper.toResponse(find(id));
+    }
+
+    /** The hotels the signed-in manager runs; every hotel for an admin. */
+    @Transactional(readOnly = true)
+    public PageResponse<HotelResponse> managed(int page, int size) {
+        PageRequest byName = PageRequest.of(page, size, Sort.by("name", "id"));
+        Page<Hotel> hotels = securityUtils.isAdmin() ? hotelRepository.findByActiveTrue(byName)
+                : hotelRepository.findByManagerEmailAndActiveTrue(securityUtils.currentEmail(), byName);
+        return PageResponse.from(hotels.map(hotelMapper::toResponse));
     }
 
     @CacheEvict(value = "hotels", key = "#id")
