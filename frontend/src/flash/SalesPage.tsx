@@ -6,6 +6,7 @@ import { ROOM_TYPES } from '../lib/labels.ts'
 import { formatMoney } from '../lib/money.ts'
 import { count } from '../lib/text.ts'
 import { Button, buttonClass, Notice } from '../ui/controls.tsx'
+import { Pager } from '../ui/Pager.tsx'
 import { formatLeft, secondsUntil, useTimed } from './clock.ts'
 import { salesQuery } from './queries.ts'
 import { phaseOf, totalOf, type Sale } from './sale.ts'
@@ -46,15 +47,7 @@ export function Component() {
           <Group title="Coming up" sales={comingUp} />
         </div>
       )}
-      {list.data && list.data.totalPages > 1 && (
-        <nav aria-label="Pages" className="mt-6 flex items-center justify-between gap-3">
-          {page > 0 ? <Link to={`?page=${page}`} rel="prev" className={buttonClass('secondary')}>Previous</Link> : <span />}
-          <span className="text-sm text-slate-700">
-            Page {page + 1} of {list.data.totalPages}
-          </span>
-          {page + 1 < list.data.totalPages ? <Link to={`?page=${page + 2}`} rel="next" className={buttonClass('secondary')}>Next</Link> : <span />}
-        </nav>
-      )}
+      {list.data && <Pager page={page} totalPages={list.data.totalPages} link={(n) => `?page=${n + 1}`} />}
     </>
   )
 }

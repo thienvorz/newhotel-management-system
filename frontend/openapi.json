@@ -64,6 +64,75 @@
         ],
         "type": "object"
       },
+      "CalendarBlock": {
+        "properties": {
+          "firstNight": {
+            "format": "date",
+            "type": "string"
+          },
+          "flashSaleId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "flashSaleName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "guestName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastNight": {
+            "format": "date",
+            "type": "string"
+          },
+          "reservationId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reservationStatus": {
+            "enum": [
+              "PENDING",
+              "LOCK_ROOM",
+              "PAYMENT_PENDING",
+              "CONFIRMED",
+              "CHECKED_IN",
+              "CHECKED_OUT",
+              "COMPLETED",
+              "CANCELLED"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "roomId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "firstNight",
+          "flashSaleId",
+          "flashSaleName",
+          "guestName",
+          "lastNight",
+          "reservationId",
+          "reservationStatus",
+          "roomId"
+        ],
+        "type": "object"
+      },
       "DashboardResponse": {
         "properties": {
           "activeReservations": {
@@ -249,6 +318,37 @@
           "rooms",
           "roomsLeft",
           "startsAt"
+        ],
+        "type": "object"
+      },
+      "HotelCalendarResponse": {
+        "properties": {
+          "blocks": {
+            "items": {
+              "$ref": "#/components/schemas/CalendarBlock"
+            },
+            "type": "array"
+          },
+          "from": {
+            "format": "date",
+            "type": "string"
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/RoomResponse"
+            },
+            "type": "array"
+          },
+          "to": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "blocks",
+          "from",
+          "rooms",
+          "to"
         ],
         "type": "object"
       },
@@ -1994,6 +2094,66 @@
           }
         },
         "summary": "Hotels you manage",
+        "tags": [
+          "Hotel management"
+        ]
+      }
+    },
+    "/api/v1/manager/hotels/{hotelId}/calendar": {
+      "get": {
+        "description": "Lists every room and its taken nights, both ends included; other nights are free. A block without a reservationId is held for a flash sale and not sold.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/HotelCalendarResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Which rooms are taken on which nights",
         "tags": [
           "Hotel management"
         ]

@@ -1,6 +1,6 @@
 # Kế hoạch frontend
 
-Viết lại `frontend/` bằng React, chia 5 PR, mỗi session làm một PR. Backend đã xong: **không sửa backend**, thiếu API thì báo chủ dự án trước.
+Viết lại `frontend/` bằng React, chia 5 PR (PR 4 tách thành 4a và 4b), mỗi session làm một PR. Backend đã xong: **không sửa backend**, thiếu API thì báo chủ dự án trước. Ngoại lệ duy nhất đã duyệt: API lịch phòng.
 
 Đọc thêm: [decisions.md](decisions.md) (vì sao chọn như vậy), [measurements/](measurements/README.md) (số đo), [../README.md](../README.md) (cách chạy).
 
@@ -10,8 +10,9 @@ Viết lại `frontend/` bằng React, chia 5 PR, mỗi session làm một PR. B
 |---|---|---|
 | 1 | Khung dự án, CI, đăng nhập, tìm phòng, chi tiết khách sạn | Đã merge (#12) |
 | 2 | Đặt phòng, chờ thanh toán, đơn của tôi, huỷ đơn | Đã merge (#14) |
-| 3 | Flash sale có hàng đợi | Xong code, chờ merge (nhánh `feat/frontend-flash-sale`) |
-| 4 | Manager và admin | Chưa, cần chốt API lịch phòng trước |
+| 3 | Flash sale có hàng đợi | Đã merge (#15) |
+| 4a | API lịch phòng; manager: khách sạn, phòng, đơn, check-in, check-out; trang admin | Xong code, chờ merge (nhánh `feat/frontend-manager`) |
+| 4b | Manager: giao diện lịch phòng và flash sale | Chưa |
 | 5 | Đo tổng thể và tối ưu | Chưa |
 
 ## Quy tắc chung
@@ -43,15 +44,25 @@ Viết lại `frontend/` bằng React, chia 5 PR, mỗi session làm một PR. B
 - Chrome chỉ làm chậm timer còn 1 lần/phút sau khi tab ẩn 5 phút. Playwright mặc định tắt cơ chế này (`--disable-background-timer-throttling`, `--disable-renderer-backgrounding`, `--disable-backgrounding-occluded-windows`), phải bỏ bằng `ignoreDefaultArgs`.
 - Điện thoại có thể đóng băng cả tab lẫn Web Worker: ghi rõ giới hạn này, và hỏi lại ngay khi tab hiện trở lại.
 
-## PR 4: manager và admin
+## PR 4a: khách sạn, phòng, đơn, admin
 
-- **Cần chốt với chủ dự án:** không có API lịch phòng. Ghép từ `GET /manager/hotels/{id}/reservations` (100 đơn/trang) tốn khoảng 36 request cho 200 phòng x 90 ngày (ước tính), và đêm bị flash sale giữ không có trong danh sách đơn nên trông như còn trống. Đề xuất: `GET /manager/hotels/{id}/calendar?from&to`.
-- Khoá phòng áp dụng cho cả phòng, không theo ngày.
-- Lịch dùng `@tanstack/react-virtual`, đo trước và sau. Thay `src/app/ComingSoon.tsx`.
+- API đã thêm: `GET /manager/hotels/{id}/calendar?from&to`, tính cả hai đầu, tối đa 366 ngày, chạy được với khách sạn đã đóng. Trả mọi phòng và các khoảng đêm đã có người. Không có `reservationId` là đang giữ cho flash sale; đêm không có trong `blocks` là trống.
+- **Đóng khách sạn** không huỷ đơn, không hoàn tiền, không có đường mở lại. Đơn đang thanh toán vẫn được xác nhận. Flash sale đang mở ngừng bán. Trang đơn vẫn mở được bằng địa chỉ cũ.
+- **Khoá phòng** áp dụng cho cả phòng, không theo ngày. Đơn cũ giữ nguyên và vẫn check-in được.
+- "Hôm nay" là của server (UTC), lấy từ header `Date`.
+
+## PR 4b: lịch phòng và flash sale
+
+- Lịch: hàng là phòng, cột là ngày, dữ liệu từ API lịch ở trên. 200 phòng x 90 ngày dùng `@tanstack/react-virtual`; vẫn dùng được bằng bàn phím, trình đọc màn hình và điện thoại. Không đo ở đây.
+- Flash sale: danh sách (phân trang), tạo, kết thúc sớm (hỏi lại, không quay lại được). Thêm hai tab vào `HotelFrame`; khách sạn đã đóng vẫn xem được cả hai.
+- Form tạo: phòng cùng loại, cùng sức chứa, trống mọi đêm (`GET /hotels/{id}/rooms?checkIn&checkOut`); giá thấp hơn giá thường của từng phòng; kết thúc trước ngày nhận phòng theo UTC. Nhập giờ máy, gửi UTC. Hàm thuần, có test riêng.
+- Tạo sale hai lần với cùng phòng và ngày thì lần sau bị 409, vì lần đầu đã giữ phòng. Sau khi mất câu trả lời mà gặp 409 thì tìm trong **mọi trang** của danh sách sale trước khi báo lỗi. Tải lại trang thì chỉ tìm, không tự gửi lại.
+- Phòng bị giữ ngay khi tạo, không đợi tới giờ mở bán. Sale kết thúc rồi thì phòng chưa bán quay lại bán thường sau tối đa khoảng 1 phút.
 
 ## PR 5: tối ưu và đo
 
 - Đo Web Vitals, bundle và các trang chính; chỉ tối ưu chỗ số liệu chỉ ra.
+- Đo lịch phòng có và không có `@tanstack/react-virtual` (200 phòng x 90 ngày).
 
 ## Điểm còn thiếu của backend
 
@@ -72,3 +83,13 @@ Viết lại `frontend/` bằng React, chia 5 PR, mỗi session làm một PR. B
 | Không có API rời hàng đợi | Đóng trang thì server tự bỏ qua sau 45 giây im lặng; nếu đang tới lượt thì giữ chỗ đến hết 2 phút |
 | Flash sale không có giá gốc và danh sách phòng | PR 3, 4 không hiện % giảm chính xác |
 | Không lưu đơn vị tiền | Hiển thị USD |
+| **PUT khách sạn và phòng ghi đè, không báo người khác vừa sửa.** `Hotel` không có version, `Room` có nhưng API không trả ra | Đọc lại ngay trước khi lưu, khác thì cho xem và hỏi (`saveOver` trong `src/manage/edits.ts`). Hai người lưu cùng tích tắc vẫn đè nhau. Backend cần nhận version hoặc `If-Match` |
+| Tạo khách sạn không nhận `Idempotency-Key` | Ghi lại trước khi gửi, gửi một lần, mất câu trả lời thì tìm trong mọi trang (`src/manage/newHotel.ts`). Không chống được trùng giữa hai máy |
+| Không liệt kê được khách sạn đã đóng, không mở lại được | Trang đơn mở bằng địa chỉ cũ; nhắc lưu địa chỉ trước và sau khi đóng |
+| Không lấy được một đơn theo số ở phía khách sạn | Tìm trong mọi trang các đơn chạm ngày nhận phòng (`find` trong `src/manage/desk.ts`) |
+| Manager không huỷ đơn, không chuyển phòng cho khách được | Khi khoá phòng thì liệt kê các đơn bị ảnh hưởng để manager tự liên hệ |
+| Khoá phòng đang nằm trong flash sale: phòng ngừng bán nhưng `roomsLeft` vẫn đếm, khách chờ mà không tới lượt | Cảnh báo khi khoá phòng. Backend cần đếm như `countUnsold` |
+| Không xoá được ảnh, không chọn được ảnh bìa | Bắt xem trước rồi mới cho thêm |
+| Nhận link ảnh `http://`, nhưng CSP chặn | Form chỉ nhận `https://` |
+| `GET /manager/hotels` không tìm theo tên, không có tên người quản lý | Admin phải lật từng trang |
+| Không có API nói tài khoản có quản lý khách sạn hay không | Hỏi danh sách flash sale của khách sạn: 403 là không (`hotelQuery` trong `src/manage/queries.ts`) |

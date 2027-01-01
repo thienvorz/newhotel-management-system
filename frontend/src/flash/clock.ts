@@ -7,12 +7,17 @@ import { useSyncExternalStore } from 'react'
  */
 export const now = () => performance.now()
 
-/** Converts a moment the server names to page time. Call it right after the response arrived. */
-export function pageTime(response: Response): (moment: string) => number {
+/** What to add to page time to get the server's time. Call it right after the response arrived. */
+export function serverOffset(response: Response): number {
   const date = Date.parse(response.headers.get('Date') ?? '')
   // The header has no fraction of a second. Half a second is the best guess.
   const serverNow = Number.isNaN(date) ? Date.now() : date + 500
-  const offset = serverNow - now()
+  return serverNow - now()
+}
+
+/** Converts a moment the server names to page time. Call it right after the response arrived. */
+export function pageTime(response: Response): (moment: string) => number {
+  const offset = serverOffset(response)
   return (moment) => Date.parse(moment) - offset
 }
 

@@ -4,13 +4,17 @@ import com.hotelreservation.domain.Hotel;
 import com.hotelreservation.domain.Reservation;
 import com.hotelreservation.domain.enums.ReservationStatus;
 import com.hotelreservation.dto.PageResponse;
+import com.hotelreservation.dto.hotel.HotelCalendarResponse;
 import com.hotelreservation.dto.reservation.HotelReservationResponse;
 import com.hotelreservation.dto.reservation.ReservationResponse;
 import com.hotelreservation.exception.BusinessException;
 import com.hotelreservation.exception.ResourceNotFoundException;
 import com.hotelreservation.mapper.ReservationMapper;
+import com.hotelreservation.mapper.RoomMapper;
 import com.hotelreservation.repository.HotelRepository;
 import com.hotelreservation.repository.ReservationRepository;
+import com.hotelreservation.repository.RoomInventoryRepository;
+import com.hotelreservation.repository.RoomRepository;
 import com.hotelreservation.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -35,8 +39,11 @@ public class FrontDeskService {
 
     private final ReservationRepository reservationRepository;
     private final HotelRepository hotelRepository;
+    private final RoomRepository roomRepository;
+    private final RoomInventoryRepository inventoryRepository;
     private final ReservationService reservationService;
     private final ReservationMapper reservationMapper;
+    private final RoomMapper roomMapper;
     private final SecurityUtils securityUtils;
 
     /** {@code status} may be null for any status. */
@@ -44,12 +51,19 @@ public class FrontDeskService {
     public PageResponse<HotelReservationResponse> list(Long hotelId, LocalDate from, LocalDate to,
                                                        ReservationStatus status, int page, int size) {
         requireCanManage(hotelId);
-        long days = ChronoUnit.DAYS.between(from, to);
-        if (days < 0 || days > MAX_DAYS) {
-            throw new BusinessException("Give a period of at most " + MAX_DAYS + " days", HttpStatus.BAD_REQUEST);
-        }
+        validatePeriod(from, to);
         Set<ReservationStatus> statuses = status == null ? EnumSet.allOf(ReservationStatus.class) : EnumSet.of(status);
         return PageResponse.from(reservationRepository.findForHotel(hotelId, from, to, statuses, PageRequest.of(page, size)));
+    }
+
+    /** Which nights of which rooms are taken, and by whom. */
+    @Transactional(readOnly = true)
+    public HotelCalendarResponse calendar(Long hotelId, LocalDate from, LocalDate to) {
+        requireCanManage(hotelId);
+        validatePeriod(from, to);
+        return new HotelCalendarResponse(from, to,
+                roomRepository.findByHotelId(hotelId).stream().map(roomMapper::toResponse).toList(),
+                inventoryRepository.findBlocks(hotelId, from, to));
     }
 
     /** The database refuses this while the previous guest is still checked in to the room. */
@@ -86,6 +100,13 @@ public class FrontDeskService {
         Hotel hotel = hotelRepository.findById(hotelId)
                 .orElseThrow(() -> new ResourceNotFoundException("Hotel not found: " + hotelId));
         securityUtils.requireCanManage(hotel);
+    }
+
+    private static void validatePeriod(LocalDate from, LocalDate to) {
+        long days = ChronoUnit.DAYS.between(from, to);
+        if (days < 0 || days > MAX_DAYS) {
+            throw new BusinessException("Give a period of at most " + MAX_DAYS + " days", HttpStatus.BAD_REQUEST);
+        }
     }
 
     private static void requireStatus(Reservation reservation, ReservationStatus required, String action) {

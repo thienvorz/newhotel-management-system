@@ -1,5 +1,6 @@
 import { toFailure } from '../api/failure.ts'
 import type { components } from '../api/schema'
+import { oneAtATime } from '../lib/lock.ts'
 import { deleteTokens, readTokens, writeTokens, type Tokens } from './store.ts'
 import { userFrom, type User } from './user.ts'
 
@@ -59,15 +60,7 @@ async function save(next: Tokens | null) {
   channel.postMessage('changed')
 }
 
-let queue: Promise<unknown> = Promise.resolve()
-
-/** One at a time across all tabs. Web Locks need HTTPS or localhost; without them, only within this tab. */
-function exclusively<T>(action: () => Promise<T>): Promise<T> {
-  if (navigator.locks) return navigator.locks.request(LOCK, action) as Promise<T>
-  const result = queue.then(action)
-  queue = result.catch(() => undefined)
-  return result
-}
+const exclusively = <T>(action: () => Promise<T>) => oneAtATime(LOCK, action)
 
 function post(path: string, body: unknown, init?: RequestInit) {
   return fetch(`/api/v1/auth/${path}`, {

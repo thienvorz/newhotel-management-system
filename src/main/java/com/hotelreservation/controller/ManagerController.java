@@ -4,6 +4,7 @@ import com.hotelreservation.domain.enums.ReservationStatus;
 import com.hotelreservation.dto.PageResponse;
 import com.hotelreservation.dto.flashsale.FlashSaleRequest;
 import com.hotelreservation.dto.flashsale.FlashSaleResponse;
+import com.hotelreservation.dto.hotel.HotelCalendarResponse;
 import com.hotelreservation.dto.hotel.HotelResponse;
 import com.hotelreservation.dto.reservation.HotelReservationResponse;
 import com.hotelreservation.dto.reservation.ReservationResponse;
@@ -59,6 +60,15 @@ public class ManagerController {
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         LocalDate start = from != null ? from : to != null ? to : LocalDate.now();
         return ResponseEntity.ok(frontDeskService.list(hotelId, start, to != null ? to : start, status, page, size));
+    }
+
+    @Operation(summary = "Which rooms are taken on which nights",
+            description = "Lists every room and its taken nights, both ends included; other nights are free. "
+                    + "A block without a reservationId is held for a flash sale and not sold.")
+    @GetMapping("/{hotelId}/calendar")
+    public ResponseEntity<HotelCalendarResponse> calendar(@PathVariable Long hotelId,
+                                                          @RequestParam LocalDate from, @RequestParam LocalDate to) {
+        return ResponseEntity.ok(frontDeskService.calendar(hotelId, from, to));
     }
 
     @Operation(summary = "Check a guest in, on any day of their stay")
