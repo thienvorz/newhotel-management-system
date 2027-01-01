@@ -8,7 +8,7 @@ Viết lại `frontend/` bằng React, chia 5 PR, mỗi session làm một PR. B
 
 | PR | Nội dung | Trạng thái |
 |---|---|---|
-| 1 | Khung dự án, CI, đăng nhập, tìm phòng, chi tiết khách sạn | Đã làm trên nhánh `feat/react-frontend` |
+| 1 | Khung dự án, CI, đăng nhập, tìm phòng, chi tiết khách sạn | Đã merge (#12) |
 | 2 | Đặt phòng, chờ thanh toán, đơn của tôi, huỷ đơn | Chưa |
 | 3 | Flash sale | Chưa |
 | 4 | Manager và admin | Chưa, cần chốt API lịch phòng trước |
