@@ -64,7 +64,9 @@ PAYMENT_PENDING --(paid)--> CONFIRMED --(customer cancels)--> CANCELLED + refund
        +--(payment fails / window expires / customer cancels)--> CANCELLED  (inventory released)
 ```
 
-`POST /reservations` only holds the room and returns `PAYMENT_PENDING`; no lock or DB connection waits for the gateway. The outcome arrives on `POST /payments/webhook`:
+`POST /reservations` applies the same rules as search: the room must be in use, its hotel active, the guests must fit, and a stay is 1 to 30 nights.
+
+It only holds the room and returns `PAYMENT_PENDING`; no lock or DB connection waits for the gateway. The outcome arrives on `POST /payments/webhook`:
 
 - **Forged or replayed**: rejected unless signed (HMAC-SHA256 over timestamp + body, 5-minute window)
 - **Delivered twice**: the event id is stored in the same transaction as the change, so repeats do nothing
@@ -168,7 +170,7 @@ mvn test
 ```
 
 - **Unit**: `JwtServiceTest`, `PaymentGatewayFactoryTest`
-- **Integration**: `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
+- **Integration**: `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
 - **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one gets the room, the rest are rejected as unavailable, and the database agrees
 - **Load**: k6 script in [`docs/loadtest.k6.js`](docs/loadtest.k6.js)
 
