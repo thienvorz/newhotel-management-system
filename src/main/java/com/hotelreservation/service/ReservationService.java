@@ -247,7 +247,13 @@ public class ReservationService {
         }
         switch (reservation.getStatus()) {
             case PAYMENT_PENDING -> { } // if the payment still succeeds, its webhook triggers the refund
-            case CONFIRMED -> paymentService.requestRefund(reservationId);
+            case CONFIRMED -> {
+                // Cancelling refunds in full, so it must end before the guest can have used the room.
+                if (!LocalDate.now().isBefore(reservation.getCheckIn())) {
+                    throw new BusinessException("A stay can only be cancelled before its check-in day", HttpStatus.CONFLICT);
+                }
+                paymentService.requestRefund(reservationId);
+            }
             default -> throw new BusinessException(
                     "A " + reservation.getStatus() + " reservation can't be cancelled", HttpStatus.CONFLICT);
         }

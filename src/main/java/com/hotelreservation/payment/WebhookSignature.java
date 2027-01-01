@@ -28,6 +28,9 @@ public class WebhookSignature {
     private final SecretKeySpec key;
 
     public WebhookSignature(@Value("${app.payment.webhook-secret}") String secret) {
+        if (secret.length() < 32) { // JwtService's key has the same minimum, enforced by its library
+            throw new IllegalArgumentException("PAYMENT_WEBHOOK_SECRET must be at least 32 characters");
+        }
         this.key = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
     }
 

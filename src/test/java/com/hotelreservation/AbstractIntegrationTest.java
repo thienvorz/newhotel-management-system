@@ -41,6 +41,8 @@ public abstract class AbstractIntegrationTest {
         registry.add("spring.kafka.listener.auto-startup", () -> false);
         registry.add("spring.kafka.admin.auto-create", () -> false);
         registry.add("app.demo-accounts", () -> true);
+        registry.add("app.jwt.secret", () -> "test-only-jwt-secret-test-only-jwt-secret");
+        registry.add("app.payment.webhook-secret", () -> "test-only-webhook-secret-test-only");
         // Background jobs would race with assertions; tests call them directly.
         registry.add("app.reservation.expiry-interval", () -> "PT1H");
         registry.add("app.payment.refund-interval", () -> "PT1H");

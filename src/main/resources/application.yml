@@ -3,6 +3,8 @@ server:
   forward-headers-strategy: native
 
 spring:
+  config:
+    import: "optional:file:.env[.properties]"  # secrets for running outside Docker, see .env.example
   task:
     scheduling:
       pool:
@@ -53,7 +55,7 @@ app:
     per-address: 50
     per-account: 100
   jwt:
-    secret: ${JWT_SECRET:2f5a8c1e9b7d4f6a0c3e5d7b9f1a3c5e7d9b1f3a5c7e9d1b3f5a7c9e1d3b5f7a}
+    secret: ${JWT_SECRET}                      # no default: anyone who knows it can sign in as anyone
     access-token-expiration-ms: 900000        # 15 minutes
     refresh-token-expiration-ms: 604800000    # 7 days
   reservation:
@@ -62,7 +64,7 @@ app:
     max-retry: 3                               # optimistic-lock retry attempts
     expiry-interval: PT1M                      # how often unpaid reservations are released
   payment:
-    webhook-secret: ${PAYMENT_WEBHOOK_SECRET:dev-only-webhook-secret}  # anyone who knows it can confirm bookings
+    webhook-secret: ${PAYMENT_WEBHOOK_SECRET}  # no default: anyone who knows it can confirm bookings
     webhook-url: http://localhost:${server.port:8080}/api/v1/payments/webhook  # where simulated gateways report
     simulated-delay: PT1S                      # how long a simulated gateway takes to settle
     simulated-webhook-loss-percent: 0          # drop some webhooks to exercise reconciliation

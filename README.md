@@ -74,8 +74,9 @@ It only holds the room and returns `PAYMENT_PENDING`; no lock or DB connection w
 - **Paid too late**: the payment becomes `REFUND_PENDING` and a job retries the refund until the gateway accepts it
 - **Never arrives**: a job asks the gateway about payments still open after 2 minutes, backing off to once an hour; expiry also asks before releasing a room
 - **Customer submits twice**: the same `Idempotency-Key` returns the same reservation
+- **Cancelled after paying**: refunded in full, but only before the check-in day
 
-Gateways are simulated: they settle after a second and call the webhook over real HTTP. Set `PAYMENT_WEBHOOK_SECRET` (and `JWT_SECRET`) outside development, because anyone who knows the default can confirm bookings.
+Gateways are simulated: they settle after a second and call the webhook over real HTTP.
 
 A scheduler (`ReservationScheduler`) reclaims inventory from `PAYMENT_PENDING` reservations that blow past their payment window, and emits daily occupancy/revenue reports.
 
@@ -122,6 +123,15 @@ A search may therefore show a room that was just taken. That is a deliberate tra
 
 ## Getting started
 
+### Create the secrets (once)
+
+The app does not start without them: whoever knows them can sign in as an admin or confirm unpaid bookings. In bash (Git Bash on Windows):
+
+```bash
+printf 'JWT_SECRET=%s\nPAYMENT_WEBHOOK_SECRET=%s\nDEMO_ACCOUNTS=true\n' \
+  "$(openssl rand -hex 32)" "$(openssl rand -hex 32)" > .env
+```
+
 ### Run everything with Docker Compose
 
 ```bash
@@ -142,12 +152,12 @@ This starts Postgres, Redis, Zookeeper, Kafka, Prometheus, Grafana, and the app.
 
 ```bash
 docker compose up postgres redis kafka zookeeper
-DEMO_ACCOUNTS=true mvn spring-boot:run
+mvn spring-boot:run
 ```
 
 ### Seeded accounts (password: `password123`)
 
-They can sign in only when `DEMO_ACCOUNTS=true`, which Docker Compose sets. Without it, create the first admin by registering an account and then running `UPDATE users SET role = 'ADMIN' WHERE email = '...'`.
+They can sign in only when `.env` has `DEMO_ACCOUNTS=true`. Without it, create the first admin by registering an account and then running `UPDATE users SET role = 'ADMIN' WHERE email = '...'`.
 
 | Role | Email |
 |------|-------|
