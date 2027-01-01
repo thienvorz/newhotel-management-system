@@ -2,6 +2,9 @@ package com.hotelreservation.dto.search;
 
 import com.hotelreservation.domain.enums.RoomType;
 
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Set;
@@ -17,6 +20,6 @@ public record HotelSearchRequest(
         BigDecimal minPrice,
         BigDecimal maxPrice,
         Integer starRating,
-        Set<Long> amenityIds,
+        @Size(max = 50) Set<@NotNull Long> amenityIds,
         RoomType roomType
 ) {}

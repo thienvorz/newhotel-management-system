@@ -24,6 +24,7 @@ import com.hotelreservation.repository.RoomRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -65,6 +66,8 @@ import java.util.Optional;
  *     The final backstop. If everything else somehow interleaves, the DB
  *     refuses the second insert/booked-flip. Correctness never depends on
  *     application timing alone.
+ *
+ *  If Redis is down, booking continues on layers 2-4.
  *
  *  Transaction runs at READ_COMMITTED (Postgres default). We deliberately do
  *  NOT rely on SERIALIZABLE for the whole flow: it would throttle throughput.
@@ -120,9 +123,15 @@ public class ReservationService {
 
     private Reservation holdRoom(ReservationRequest req, Long customerId, String idempotencyKey) {
         String lockKey = DistributedLockService.roomLockKey(req.roomId());
-        String token = lockService.tryLock(lockKey, Duration.ofSeconds(lockTtlSeconds));
-        if (token == null) {
-            throw new RoomUnavailableException("Room is being booked by another request, please retry");
+        String token = null;
+        try {
+            token = lockService.tryLock(lockKey, Duration.ofSeconds(lockTtlSeconds));
+            if (token == null) {
+                throw new RoomUnavailableException("Room is being booked by another request, please retry");
+            }
+        } catch (DataAccessException e) {
+            // Layers 2-4 prevent double booking on their own; this lock only spares the database work.
+            log.warn("Redis is unavailable, booking room {} without its lock: {}", req.roomId(), e.toString());
         }
         try {
             return executeBookingWithRetry(req, customerId, idempotencyKey);
@@ -130,7 +139,16 @@ public class ReservationService {
             if (!isUniqueViolation(e)) throw e;
             throw new RoomUnavailableException("Room is being booked by another request, please retry");
         } finally {
+            unlock(lockKey, token);
+        }
+    }
+
+    /** The booking is already committed, so a failure here must not be reported as a failed booking. */
+    private void unlock(String lockKey, String token) {
+        try {
             lockService.unlock(lockKey, token);
+        } catch (DataAccessException e) {
+            log.warn("Could not release {}, it will expire: {}", lockKey, e.toString());
         }
     }
 

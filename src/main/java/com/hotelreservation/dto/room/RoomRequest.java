@@ -2,16 +2,19 @@ package com.hotelreservation.dto.room;
 
 import com.hotelreservation.domain.enums.RoomType;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 
+/** The price limit keeps the total of the longest stay within what the database can store. */
 public record RoomRequest(
-        @NotBlank String roomNumber,
+        @NotBlank @Size(max = 32) String roomNumber,
         @NotNull RoomType roomType,
         @Min(1) int capacity,
-        @NotNull @DecimalMin("0.0") BigDecimal price,
-        String features
+        @NotNull @DecimalMin("0.0") @Digits(integer = 8, fraction = 2) BigDecimal price,
+        @Size(max = 2000) String features
 ) {}

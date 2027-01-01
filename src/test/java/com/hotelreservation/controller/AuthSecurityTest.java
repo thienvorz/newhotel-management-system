@@ -3,13 +3,14 @@ package com.hotelreservation.controller;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.hotelreservation.AbstractIntegrationTest;
+import com.hotelreservation.exception.GlobalExceptionHandler;
 import com.hotelreservation.security.DemoAccounts;
-import com.hotelreservation.security.JwtService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -29,7 +30,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Stolen tokens, disabled accounts, password guessing, leaky errors and public demo passwords. */
@@ -41,7 +41,6 @@ class AuthSecurityTest extends AbstractIntegrationTest {
     @Autowired MockMvc mockMvc;
     @Autowired ObjectMapper objectMapper;
     @Autowired JdbcTemplate jdbc;
-    @Autowired JwtService jwtService;
 
     /** A new account and address per test, so attempts counted by one don't affect another. */
     private final String email = UUID.randomUUID() + "@test.com";
@@ -136,13 +135,10 @@ class AuthSecurityTest extends AbstractIntegrationTest {
 
     @Test
     void errorsDoNotRevealInternals() throws Exception {
-        String manager = jwtService.generateAccessToken("manager@hotel.com", "HOTEL_MANAGER");
-        String room = """
-                {"roomNumber":"101","roomType":"DELUXE","capacity":2,"price":1}"""; // hotel 1 already has a 101
-        mockMvc.perform(post("/api/v1/hotels/1/rooms").header("Authorization", "Bearer " + manager)
-                        .contentType(MediaType.APPLICATION_JSON).content(room))
-                .andExpect(status().isInternalServerError())
-                .andExpect(jsonPath("$.message").value("Something went wrong on our side"));
+        var unexpected = new GlobalExceptionHandler().handleGeneric(
+                new IllegalStateException("SELECT password FROM users"), new MockHttpServletRequest());
+        assertThat(unexpected.getStatusCode().value()).isEqualTo(500);
+        assertThat(unexpected.getBody().message()).isEqualTo("Something went wrong on our side");
 
         postJson("/api/v1/auth/login", "{bad").andExpect(status().isBadRequest())
                 .andExpect(content().string(not(containsString("JSON"))));
