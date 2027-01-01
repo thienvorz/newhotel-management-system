@@ -74,7 +74,7 @@ async function attempt(intent: Intent, sentBefore: boolean, waits: number[]): Pr
 }
 
 /** Without an answer, or with one that says nothing about the order, it may have been carried out. */
-const isAnswer = (error: unknown): error is ApiFailure =>
+export const isAnswer = (error: unknown): error is ApiFailure =>
   error instanceof ApiFailure && error.status < 500 && error.status !== 408 && error.status !== 429
 
 function post({ key, roomId, checkIn, checkOut, guests, gateway, expectedTotal }: Intent) {

@@ -17,6 +17,13 @@ npm run dev          # http://localhost:5174, /api được chuyển tới 127.0
 
 Backend ở nơi khác: đặt biến `API_URL`. Bản production là image Docker của folder này (nginx, chuyển `/api` tới `app:8080`).
 
+Tạo một flash sale để thử (backend cần `DEMO_ACCOUNTS=true`; lệnh này ghi vào database của backend đó):
+
+```bash
+npm run sale -- http://127.0.0.1:8080        # mở sau 1 phút
+npm run sale -- http://127.0.0.1:8080 1 6    # thêm 6 khách khác cùng xếp hàng
+```
+
 ## Kiểm tra
 
 ```bash
@@ -47,6 +54,7 @@ src/
 ├── search/     # tìm phòng
 ├── hotel/      # chi tiết khách sạn
 ├── booking/    # xác nhận và gửi đơn, chống đơn trùng
+├── flash/      # flash sale: hàng đợi, tới lượt, mua
 ├── trips/      # đơn của tôi, chờ thanh toán, huỷ
 ├── lib/        # ngày, tiền, nhãn
 └── ui/         # thành phần dùng chung

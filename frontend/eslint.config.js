@@ -22,6 +22,6 @@ export default tseslint.config(
   { files: ['e2e/**'], rules: { 'react-hooks/rules-of-hooks': 'off' } }, // Playwright's "use" is not React's
   {
     files: ['**/*.mjs'],
-    languageOptions: { globals: Object.fromEntries(['process', 'console', 'fetch', 'URL', 'setTimeout', 'performance', 'navigator', 'localStorage', 'indexedDB', 'document', 'requestAnimationFrame'].map((g) => [g, 'readonly'])) },
+    languageOptions: { globals: Object.fromEntries(['process', 'console', 'fetch', 'URL', 'setTimeout', 'performance', 'navigator', 'localStorage', 'indexedDB', 'WebSocket', 'document', 'requestAnimationFrame'].map((g) => [g, 'readonly'])) },
   },
 )

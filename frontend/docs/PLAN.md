@@ -9,8 +9,8 @@ Viết lại `frontend/` bằng React, chia 5 PR, mỗi session làm một PR. B
 | PR | Nội dung | Trạng thái |
 |---|---|---|
 | 1 | Khung dự án, CI, đăng nhập, tìm phòng, chi tiết khách sạn | Đã merge (#12) |
-| 2 | Đặt phòng, chờ thanh toán, đơn của tôi, huỷ đơn | Xong code, chờ merge (nhánh `feat/frontend-booking`) |
-| 3 | Flash sale | Chưa |
+| 2 | Đặt phòng, chờ thanh toán, đơn của tôi, huỷ đơn | Đã merge (#14) |
+| 3 | Flash sale có hàng đợi | Xong code, chờ merge (nhánh `feat/frontend-flash-sale`) |
 | 4 | Manager và admin | Chưa, cần chốt API lịch phòng trước |
 | 5 | Đo tổng thể và tối ưu | Chưa |
 
@@ -66,5 +66,9 @@ Viết lại `frontend/` bằng React, chia 5 PR, mỗi session làm một PR. B
 | Đơn không có lý do huỷ, trạng thái hoàn tiền | `CANCELLED` mà còn `expiresAt` là chưa từng thanh toán (`wasNeverPaid`). Không phân biệt được bị từ chối, quá hạn hay khách tự huỷ |
 | Không tra được đơn theo `Idempotency-Key` | Muốn biết kết quả chỉ có cách gửi lại đơn, nên để lâu thì phải hỏi khách trước |
 | `GET /reservations/me` không phân trang | Hiện tất cả |
+| Đơn không có `flashSaleId` | Nhận ra bằng khách sạn, ngày, tổng tiền, loại phòng và giá thường cao hơn (`isFrom` trong `src/flash/sale.ts`) |
+| Mua flash sale không nhận `Idempotency-Key` | Ghi lại số đơn mới nhất trước khi mua, rồi tìm đơn mới hơn trong `GET /reservations/me` |
+| Không cho biết hàng đợi mở trước bao lâu (`app.flash-sale.lobby`) | `LOBBY_MS` = 10 phút trong `src/flash/sale.ts`, đổi cấu hình thì phải sửa cả đây |
+| Không có API rời hàng đợi | Đóng trang thì server tự bỏ qua sau 45 giây im lặng; nếu đang tới lượt thì giữ chỗ đến hết 2 phút |
 | Flash sale không có giá gốc và danh sách phòng | PR 3, 4 không hiện % giảm chính xác |
 | Không lưu đơn vị tiền | Hiển thị USD |

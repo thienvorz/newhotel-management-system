@@ -1,6 +1,6 @@
 import { expect, expectAccessible, signIn, test } from './fixtures.ts'
 
-const PUBLIC = ['/', '/hotels', '/hotels?city=Atlantis', '/hotels/1', '/hotels/999999', '/sign-in', '/register', '/nowhere']
+const PUBLIC = ['/', '/flash-sales', '/flash-sales/999999', '/hotels', '/hotels?city=Atlantis', '/hotels/1', '/hotels/999999', '/sign-in', '/register', '/nowhere']
 
 for (const path of PUBLIC) {
   test(`${path} is accessible and fits the screen @both`, async ({ page }) => {

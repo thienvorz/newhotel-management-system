@@ -28,6 +28,8 @@ export const router = createBrowserRouter([
           { index: true, lazy: () => import('../search/HomePage.tsx') },
           { path: 'hotels', lazy: () => import('../search/SearchPage.tsx') },
           { path: 'hotels/:id', lazy: () => import('../hotel/HotelPage.tsx') },
+          { path: 'flash-sales', lazy: () => import('../flash/SalesPage.tsx') },
+          { path: 'flash-sales/:id', lazy: () => import('../flash/SalePage.tsx') },
           { path: 'sign-in', lazy: () => import('../session/LoginPage.tsx') },
           { path: 'register', lazy: () => import('../session/RegisterPage.tsx') },
           {

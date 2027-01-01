@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright'
-import { expect, test as base, type BrowserContext, type Page } from '@playwright/test'
+import { expect, test as base, type APIRequestContext, type BrowserContext, type Page, type Route } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
 
 export const PASSWORD = 'matkhau-e2e'
@@ -96,4 +96,17 @@ export async function sendTogether(context: BrowserContext, url: string, count: 
     }
     await route.continue()
   })
+}
+
+/** For calling the API directly. */
+export async function tokenOf(request: APIRequestContext, email: string, password: string) {
+  const response = await request.post('/api/v1/auth/login', { data: { email, password } })
+  expect(response.ok()).toBe(true)
+  return { Authorization: `Bearer ${((await response.json()) as { accessToken: string }).accessToken}` }
+}
+
+/** Carries out the request on the server but never tells the page. */
+export async function loseAnswer(route: Route) {
+  await route.fetch()
+  await route.abort('connectionreset')
 }

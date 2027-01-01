@@ -8,6 +8,8 @@
   "src/booking/BookPage.tsx": 130,
   "src/trips/TripsPage.tsx": 129,
   "src/trips/TripPage.tsx": 128,
+  "src/flash/SalesPage.tsx": 126,
+  "src/flash/SalePage.tsx": 132,
   "src/app/ComingSoon.tsx": 117,
   "src/ui/StayCalendar.tsx": 140
 }

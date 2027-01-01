@@ -46,6 +46,7 @@
     "bundle": "node scripts/check-bundle.mjs",
     "api": "node scripts/generate-api.mjs",
     "e2e": "playwright test",
-    "seed": "node scripts/seed-demo.mjs"
+    "seed": "node scripts/seed-demo.mjs",
+    "sale": "node scripts/create-sale.mjs"
   }
 }

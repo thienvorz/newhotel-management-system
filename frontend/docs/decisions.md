@@ -73,12 +73,30 @@ Database đã chặn hai đơn còn hiệu lực cho cùng phòng, cùng đêm. 
 
 Chờ thanh toán và kết quả cùng nằm ở `/my-bookings/{id}`, nên tải lại lúc nào cũng đúng. Trang hỏi lại mỗi giây, sau 15 lần thì mỗi 5 giây, và dừng khi tab bị ẩn.
 
-## 8. Kiểm thử
+## 8. Flash sale: không mất chỗ, không mua hai lần
+
+- **State machine là hàm thuần** `step(state, event)` trong `src/flash/queue.ts`. Giờ, số ngẫu nhiên và kết quả mạng đi vào cùng sự kiện, nên test không cần mạng hay đồng hồ giả. Thời điểm hỏi server lần tới (`askAt`) cũng là một phần của trạng thái.
+- **Một đường duy nhất để biết mình ở đâu** (`inquire.ts`): đọc IndexedDB, giải quyết đơn dở dang nếu có, rồi hỏi bằng ticket. Tải lại trang, hỏi định kỳ, mở lại tab đều đi qua đây. Nó không bao giờ tự vào hàng; chỉ nút bấm mới gọi `POST /queue`.
+- **Không có trả lời không phải là mất chỗ.** Mất mạng, hết giờ, 5xx thì giữ nguyên trạng thái và hỏi lại sau 1 đến 8 giây, cộng phần ngẫu nhiên để khách không dồn vào cùng lúc. Chỉ 404 mới là hết chỗ.
+- **404 có nhiều nghĩa**, xét theo thứ tự: tab khác vừa đổi ticket hoặc vừa mua, đã mua ở máy khác, sale hết giờ hay bị đóng sớm, đã từng tới lượt thì là hết lượt, còn lại là mất chỗ.
+- **Mua mà rớt câu trả lời.** Gửi lại thì server trả đơn cũ, nhưng nếu thanh toán đã bị từ chối thì server chỉ báo "không phải lượt của bạn". Vì vậy trước khi mua ghi lại số đơn mới nhất của khách; khi chưa rõ thì tìm đơn mới hơn số đó, kể cả đơn đã huỷ, rồi mới gửi lại. Đơn quá 2 phút (một lượt mua) chỉ tìm, không gửi lại.
+- **Giờ của trang** (`clock.ts`): mọi mốc thời gian đổi sang `performance.now()` nhờ header `Date` hoặc `secondsLeft` của server. Đồng hồ máy sai hay bị chỉnh giữa chừng không ảnh hưởng. Sai số khoảng nửa giây, vì `Date` không có phần lẻ.
+- **Hẹn giờ bằng Web Worker** (`alarm.ts`). Tab ẩn quá 5 phút thì Chrome chỉ cho timer chạy mỗi phút một lần, trong khi im lặng 45 giây là có thể mất chỗ. [Thí nghiệm](experiments/hidden-tab-queue.mjs) trên Chrome 161, Windows 11, chạy một lần, tab ẩn 75 giây, thời gian chờ 5 phút rút còn 10 giây, cả hai muốn chạy mỗi 2 giây:
+
+| | Số lần chạy | Im lặng lâu nhất |
+|---|---|---|
+| Timer thường | 7 | 39,3 giây |
+| Request của app, hẹn giờ trong worker | 37 | 2,1 giây |
+
+- **Giới hạn.** Điện thoại và máy tính ngủ có thể dừng cả worker; trang hỏi lại ngay khi hiện trở lại, nhưng nếu đúng lúc đó tới lượt thì vẫn mất. Rời trang flash sale sang trang khác của web cũng ngừng hỏi. Giao diện nói rõ cả hai. Muốn hết hẳn thì backend phải báo khách bằng push.
+- **"Book again"** của đơn flash sale thất bại: sale còn mở thì phòng đã quay về sale và không đặt thường được, nên nút thành "Back to the flash sale". Sale đã hết thì nút ghi rõ giá thường.
+
+## 9. Kiểm thử
 
 - **Chromium thật thay cho jsdom:** jsdom không có Web Locks, IndexedDB và `<dialog>`, đúng những thứ cần test.
 - **E2E trên stack riêng** (`e2e/docker-compose.yml`): image thật của backend và nginx, database trong RAM, không đụng dữ liệu phát triển.
 - **Không cho thử lại test lỗi:** test đạt ở lần hai thường đang che một race.
 
-## 9. Phiên bản thư viện
+## 10. Phiên bản thư viện
 
 TypeScript 5.9 và ESLint 9 chứ không phải bản mới nhất: tại 01/2027, `openapi-typescript` và `typescript-eslint` chưa hỗ trợ TypeScript 7, `eslint-plugin-jsx-a11y` chưa hỗ trợ ESLint 10.

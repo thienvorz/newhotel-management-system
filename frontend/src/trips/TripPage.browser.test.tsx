@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { http, HttpResponse } from 'msw'
 import { createMemoryRouter, RouterProvider } from 'react-router'
-import { beforeEach, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { page } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import { loadSession } from '../session/session.ts'
@@ -21,7 +21,7 @@ beforeEach(async () => {
   server.use(
     http.get('/api/v1/reservations/5', () => HttpResponse.json(current)),
     http.get('/api/v1/hotels/1', () => HttpResponse.json({ id: 1, name: 'Old Quarter Hotel', address: null, city: 'Hanoi' })),
-    http.get('/api/v1/hotels/1/rooms', () => HttpResponse.json([{ id: 7, roomNumber: '101', roomType: 'DELUXE', status: 'MAINTENANCE', price: 100 }])),
+    http.get('/api/v1/hotels/1/rooms', () => HttpResponse.json([{ id: 7, roomNumber: '101', roomType: 'DELUXE', status: 'MAINTENANCE', capacity: 2, price: 100 }])),
   )
 })
 
@@ -43,6 +43,32 @@ it('waits for the payment and shows when it is declined', async () => {
   await expect.element(page.getByRole('heading', { name: 'Payment not completed' }), { timeout: 3000 }).toBeVisible()
   await expect.element(page.getByRole('link', { name: 'Book again' })).toHaveAttribute('href', '/hotels/1/rooms/7/book?checkIn=2099-05-01&checkOut=2099-05-04&guests=2')
   await expect.element(page.getByRole('button', { name: 'Cancel booking' })).not.toBeInTheDocument()
+})
+
+describe('after an unpaid booking from a flash sale', () => {
+  const declined = { ...pending, totalAmount: 150, status: 'CANCELLED' }
+  const sale = { id: 9, hotelId: 1, checkIn: trip.checkIn, checkOut: trip.checkOut, price: 50, roomType: 'DELUXE', capacity: 2 }
+  const withSales = (...pages: object[][]) =>
+    server.use(
+      http.get('/api/v1/flash-sales', ({ request }) => {
+        const number = Number(new URL(request.url).searchParams.get('page'))
+        return HttpResponse.json({ content: pages[number], last: number === pages.length - 1 })
+      }),
+    )
+  beforeEach(() => void (current = declined))
+
+  it('leads back to the sale while that is open', async () => {
+    withSales([{ ...sale, id: 8, hotelId: 2 }], [sale])
+    await open()
+    await expect.element(page.getByRole('link', { name: 'Back to the flash sale' })).toHaveAttribute('href', '/flash-sales/9')
+    await expect.element(page.getByRole('link', { name: /^Book again/ })).not.toBeInTheDocument()
+  })
+
+  it('names the usual price once the sale is over', async () => {
+    withSales([])
+    await open()
+    await expect.element(page.getByRole('link', { name: 'Book again for $300' })).toBeVisible()
+  })
 })
 
 it('cancels only after a second yes, and notices a cancellation whose answer was lost', async () => {
