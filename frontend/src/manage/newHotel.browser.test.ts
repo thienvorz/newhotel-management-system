@@ -2,8 +2,9 @@ import { http, HttpResponse } from 'msw'
 import { beforeEach, expect, test } from 'vitest'
 import { server } from '../test/server.ts'
 import { EMPTY_HOTEL, type Hotel } from './forms.ts'
-import { checkDraft, createHotel, forgetDraft, sendAgain } from './newHotel.ts'
+import { createHotel, hotelDrafts } from './newHotel.ts'
 
+const { check: checkDraft, sendAgain, forget: forgetDraft } = hotelDrafts
 const form = { ...EMPTY_HOTEL, name: 'Zen', city: 'Hue' }
 let email = ''
 let hotels: Hotel[] = []

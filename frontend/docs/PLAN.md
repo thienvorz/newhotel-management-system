@@ -11,8 +11,8 @@ Viết lại `frontend/` bằng React, chia 5 PR (PR 4 tách thành 4a và 4b), 
 | 1 | Khung dự án, CI, đăng nhập, tìm phòng, chi tiết khách sạn | Đã merge (#12) |
 | 2 | Đặt phòng, chờ thanh toán, đơn của tôi, huỷ đơn | Đã merge (#14) |
 | 3 | Flash sale có hàng đợi | Đã merge (#15) |
-| 4a | API lịch phòng; manager: khách sạn, phòng, đơn, check-in, check-out; trang admin | Xong code, chờ merge (nhánh `feat/frontend-manager`) |
-| 4b | Manager: giao diện lịch phòng và flash sale | Chưa |
+| 4a | API lịch phòng; manager: khách sạn, phòng, đơn, check-in, check-out; trang admin | Đã merge (#16) |
+| 4b | Manager: giao diện lịch phòng và flash sale | Xong code, chờ merge (nhánh `feat/frontend-calendar`) |
 | 5 | Đo tổng thể và tối ưu | Chưa |
 
 ## Quy tắc chung
@@ -81,7 +81,9 @@ Viết lại `frontend/` bằng React, chia 5 PR (PR 4 tách thành 4a và 4b), 
 | Mua flash sale không nhận `Idempotency-Key` | Ghi lại số đơn mới nhất trước khi mua, rồi tìm đơn mới hơn trong `GET /reservations/me` |
 | Không cho biết hàng đợi mở trước bao lâu (`app.flash-sale.lobby`) | `LOBBY_MS` = 10 phút trong `src/flash/sale.ts`, đổi cấu hình thì phải sửa cả đây |
 | Không có API rời hàng đợi | Đóng trang thì server tự bỏ qua sau 45 giây im lặng; nếu đang tới lượt thì giữ chỗ đến hết 2 phút |
-| Flash sale không có giá gốc và danh sách phòng | PR 3, 4 không hiện % giảm chính xác |
+| Flash sale không có giá gốc và danh sách phòng | PR 3, 4 không hiện % giảm chính xác. Manager xem phòng nào trong sale bằng trang lịch |
+| Sale kết thúc thì phòng chưa bán rời khỏi sale, `roomsLeft` về 0, nên không biết đã bán bao nhiêu | Sale đã kết thúc chỉ hiện tổng số phòng, không hiện "còn lại". Backend cần trả số phòng đã bán |
+| Tạo flash sale không nhận `Idempotency-Key`, 409 không nói phòng nào bị trùng | Gửi một lần, mất câu trả lời thì tìm trong mọi trang; gặp 400, 409 thì hỏi lại danh sách phòng trống để biết phòng nào mất (`src/manage/newSale.ts`) |
 | Không lưu đơn vị tiền | Hiển thị USD |
 | **PUT khách sạn và phòng ghi đè, không báo người khác vừa sửa.** `Hotel` không có version, `Room` có nhưng API không trả ra | Đọc lại ngay trước khi lưu, khác thì cho xem và hỏi (`saveOver` trong `src/manage/edits.ts`). Hai người lưu cùng tích tắc vẫn đè nhau. Backend cần nhận version hoặc `If-Match` |
 | Tạo khách sạn không nhận `Idempotency-Key` | Ghi lại trước khi gửi, gửi một lần, mất câu trả lời thì tìm trong mọi trang (`src/manage/newHotel.ts`). Không chống được trùng giữa hai máy |

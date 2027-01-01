@@ -6,7 +6,8 @@ import { isFrom, type Sale } from './sale.ts'
 
 type Schemas = components['schemas']
 
-const timed = (sale: Schemas['FlashSaleResponse'], toPageTime: (moment: string) => number): Sale => ({
+/** Adds its start and end in page time. */
+export const timed = (sale: Schemas['FlashSaleResponse'], toPageTime: (moment: string) => number): Sale => ({
   ...sale,
   opens: toPageTime(sale.startsAt),
   closes: toPageTime(sale.endsAt),

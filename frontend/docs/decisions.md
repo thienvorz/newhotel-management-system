@@ -93,7 +93,7 @@ Chờ thanh toán và kết quả cùng nằm ở `/my-bookings/{id}`, nên tả
 
 ## 9. Manager: không tạo trùng, không đè, không làm mà không báo
 
-- **Tạo khách sạn gửi đúng một lần** (`newHotel.ts`). Backend không nhận `Idempotency-Key` và chấp nhận hai khách sạn giống hệt nhau, nên không thể "cứ gửi lại" như đặt phòng. Trước khi gửi: tìm khách sạn cùng tên và địa chỉ, rồi ghi form và số của chúng vào IndexedDB. Mất câu trả lời thì tìm một khách sạn giống vậy nhưng **không có trong danh sách ghi trước**. Không thấy thì hỏi, không tự gửi lại. Cả quá trình nằm trong Web Lock, nên bấm đúp hay tab thứ hai phải đợi rồi sẽ thấy khách sạn của lần đầu.
+- **Tạo khách sạn gửi đúng một lần** (`newHotel.ts`, phần dùng chung với flash sale ở `sentOnce.ts`). Backend không nhận `Idempotency-Key` và chấp nhận hai khách sạn giống hệt nhau, nên không thể "cứ gửi lại" như đặt phòng. Trước khi gửi: tìm khách sạn cùng tên và địa chỉ, rồi ghi form và số của chúng vào IndexedDB. Mất câu trả lời thì tìm một khách sạn giống vậy nhưng **không có trong danh sách ghi trước**. Không thấy thì hỏi, không tự gửi lại. Cả quá trình nằm trong Web Lock, nên bấm đúp hay tab thứ hai phải đợi rồi sẽ thấy khách sạn của lần đầu.
 - **Gửi lại an toàn vì server tự chặn trùng:** thêm phòng (số phòng là duy nhất trong khách sạn), đổi trạng thái phòng, thêm ảnh, đóng khách sạn. Sau khi mất câu trả lời, "số phòng đã có" hay "không tìm thấy khách sạn" nghĩa là lần trước đã thành công.
 - **Check-in, check-out bị 409** (`desk.ts`): đọc lại đơn. Đã ở trạng thái mong muốn là thành công; chưa đổi mà đúng ngày thì lý do còn lại là khách trước chưa trả phòng. Không dò chữ trong message.
 - **Hai người cùng sửa** (`edits.ts`): form nhớ bản lúc mở. Trước khi lưu đọc lại, khác bản đó thì hiện từng trường "trước, bây giờ, của bạn". "Save my changes on top" chỉ đặt những trường mình đã sửa lên bản mới, nên không xoá thay đổi của người kia. **Giới hạn:** từ lúc đọc tới lúc ghi vẫn có khe hở; chỉ backend mới đóng được.
@@ -102,13 +102,28 @@ Chờ thanh toán và kết quả cùng nằm ở `/my-bookings/{id}`, nên tả
 - **API lịch trả khoảng đêm, không trả từng ô:** một đơn hay một sale luôn giữ các đêm liền nhau, nên SQL chỉ cần gom nhóm lấy đêm đầu và đêm cuối.
 - **Code manager không vào trang khách:** mỗi trang là một file tải riêng. Ba hàm dùng chung (`isAnswer`, `oneAtATime`, `Pager`) được tách khỏi code cũ thay vì chép lại.
 
-## 10. Kiểm thử
+## 10. Manager: lịch phòng và flash sale
+
+- **Chỉ vẽ phần đang nhìn thấy, theo cả hai chiều** (`CalendarGrid.tsx`). 200 phòng x 90 ngày là 18.000 ô. Kích thước ô cố định nên không phải đo từng ô. Có lợi bao nhiêu thì PR 5 mới đo.
+- **Lịch ảo vẫn phải dùng được bằng bàn phím và trình đọc màn hình:**
+  - `role="grid"` kèm `aria-rowcount`, `aria-colcount` và chỉ số của từng hàng, cột, vì trình đọc màn hình không đếm được ô chưa vẽ.
+  - Mỗi ô tự đọc đủ phòng, đêm, tình trạng và tên khách. Các thanh màu chỉ để nhìn (`aria-hidden`).
+  - Tab chỉ dừng ở một ô, rồi đi bằng phím mũi tên, Home, End, Page Up, Page Down. Ô đang chọn **luôn được vẽ** dù đã cuộn đi xa (`rangeExtractor`); nếu nó bị gỡ khỏi trang thì bàn phím mất chỗ.
+  - Cuộn tới ô bằng `scrollIntoView` chứ không bằng hàm của thư viện: nó cuộn cả trang lẫn khung, và `scroll-padding` giữ ô không nằm dưới hàng tiêu đề và cột phòng.
+- **Không chỉ phân biệt bằng màu:** giữ cho flash sale có viền đứt, chờ thanh toán có viền liền và nền trắng, phòng bị khoá có ghi chữ, mọi ô đều có lời.
+- **Hỏi dư một đêm ở mỗi đầu:** API cắt đơn theo khoảng ngày được hỏi. Có thêm một đêm thì mới biết đơn còn kéo dài ra ngoài, nên hộp chi tiết ghi "Before", "After" thay vì ghi sai ngày.
+- **Giờ mở bán nhập theo giờ máy, gửi UTC** (`localTime.ts`). Khi đổi giờ mùa hè có giờ không tồn tại (báo lỗi) và giờ lặp lại hai lần (lấy lần đầu và nói rõ). Giờ UTC tương ứng hiện ngay dưới ô nhập. Điều kiện "kết thúc trước ngày nhận phòng" so theo UTC như backend, không theo ngày trên máy.
+- **Phòng mất trong lúc điền form** (`newSale.ts`). Trước khi gửi, và khi bị 400 hoặc 409, hỏi lại danh sách phòng trống, rồi nêu đúng phòng đã mất hoặc đã rẻ hơn. Phòng đó bị bỏ khỏi lựa chọn, không có gì được tạo cho tới khi manager bấm lại.
+- **Gửi lại một sale an toàn hơn gửi lại khách sạn:** lần đầu thành công thì đã giữ phòng, nên lần hai bị 409. Vì vậy gặp 409 khi gửi lại thì tìm sale một lần nữa trước khi báo lỗi.
+- **Focus khi chuyển trang:** `Layout` chuyển focus bằng `useLayoutEffect`, chạy trước effect của trang con. Trước đó, khi dữ liệu đã có sẵn trong cache, nó giành lại focus của thông báo "đã tạo" và trình đọc màn hình không đọc thông báo.
+
+## 11. Kiểm thử
 
 - **Chromium thật thay cho jsdom:** jsdom không có Web Locks, IndexedDB và `<dialog>`, đúng những thứ cần test.
 - **E2E trên stack riêng** (`e2e/docker-compose.yml`): image thật của backend và nginx, database trong RAM, không đụng dữ liệu phát triển.
-- **Check-in phải có khách tới hôm nay, mà API chỉ nhận đặt từ ngày mai:** E2E ghi thẳng đơn vào Postgres của stack E2E (`sql` trong `e2e/manage.spec.ts`), và mỗi test tự xoá dữ liệu của mình.
+- **Check-in phải có khách tới hôm nay, mà API chỉ nhận đặt từ ngày mai:** E2E ghi thẳng đơn vào Postgres của stack E2E (`sql` trong `e2e/manager.ts`), và mỗi test tự xoá dữ liệu của mình.
 - **Không cho thử lại test lỗi:** test đạt ở lần hai thường đang che một race.
 
-## 11. Phiên bản thư viện
+## 12. Phiên bản thư viện
 
 TypeScript 5.9 và ESLint 9 chứ không phải bản mới nhất: tại 01/2027, `openapi-typescript` và `typescript-eslint` chưa hỗ trợ TypeScript 7, `eslint-plugin-jsx-a11y` chưa hỗ trợ ESLint 10.
