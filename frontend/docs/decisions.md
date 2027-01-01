@@ -117,13 +117,24 @@ Chờ thanh toán và kết quả cùng nằm ở `/my-bookings/{id}`, nên tả
 - **Gửi lại một sale an toàn hơn gửi lại khách sạn:** lần đầu thành công thì đã giữ phòng, nên lần hai bị 409. Vì vậy gặp 409 khi gửi lại thì tìm sale một lần nữa trước khi báo lỗi.
 - **Focus khi chuyển trang:** `Layout` chuyển focus bằng `useLayoutEffect`, chạy trước effect của trang con. Trước đó, khi dữ liệu đã có sẵn trong cache, nó giành lại focus của thông báo "đã tạo" và trình đọc màn hình không đọc thông báo.
 
-## 11. Kiểm thử
+## 11. Hồ sơ và đổi mật khẩu
+
+- **Đổi mật khẩu giữ khoá `hotel-session` từ đầu tới cuối** (`changePassword` trong `src/session/session.ts`). Server kết thúc mọi phiên, kể cả phiên này, rồi trả token mới. Nếu một tab khác làm mới phiên đúng lúc đó, nó gặp token đã bị xoá và đăng xuất người dùng. Có khoá thì tab đó phải chờ và thấy token mới.
+- **Không đi qua `authFetch`:** hàm đó cũng lấy khoá này khi gặp 401, nên sẽ tự chờ chính mình mãi mãi. Phần làm mới phiên được tách ra (`renew`) để dùng khi đang giữ khoá.
+- **Mất câu trả lời thì thử đăng nhập bằng mật khẩu mới.** Được là đã đổi, không được là chưa đổi. Không làm vậy thì người dùng bị đăng xuất mà không biết phải dùng mật khẩu nào.
+- **Sai mật khẩu hiện tại là 422, không phải 401:** 401 nghĩa là phiên hết hạn và frontend sẽ đi làm mới phiên.
+- **Bắt nhập mật khẩu mới hai lần**, vì chưa có chức năng quên mật khẩu: gõ nhầm là mất tài khoản.
+- **Ảnh tải lên ngay khi chọn**, không có bước xem trước: kết quả chính là bản xem trước, và đổi lại chỉ mất một lần bấm. Trình duyệt chặn sớm file sai loại hoặc quá lớn, còn quyết định là của server.
+- **Cache hồ sơ có email trong khoá:** câu trả lời về muộn, sau khi người khác đã đăng nhập, không bị nhận nhầm là của họ.
+- **Header cần hồ sơ nên mọi trang tải thêm khoảng 3 KB** (client API và TanStack Query, trước đây trang đăng nhập không cần).
+
+## 12. Kiểm thử
 
 - **Chromium thật thay cho jsdom:** jsdom không có Web Locks, IndexedDB và `<dialog>`, đúng những thứ cần test.
 - **E2E trên stack riêng** (`e2e/docker-compose.yml`): image thật của backend và nginx, database trong RAM, không đụng dữ liệu phát triển.
 - **Check-in phải có khách tới hôm nay, mà API chỉ nhận đặt từ ngày mai:** E2E ghi thẳng đơn vào Postgres của stack E2E (`sql` trong `e2e/manager.ts`), và mỗi test tự xoá dữ liệu của mình.
 - **Không cho thử lại test lỗi:** test đạt ở lần hai thường đang che một race.
 
-## 12. Phiên bản thư viện
+## 13. Phiên bản thư viện
 
 TypeScript 5.9 và ESLint 9 chứ không phải bản mới nhất: tại 01/2027, `openapi-typescript` và `typescript-eslint` chưa hỗ trợ TypeScript 7, `eslint-plugin-jsx-a11y` chưa hỗ trợ ESLint 10.

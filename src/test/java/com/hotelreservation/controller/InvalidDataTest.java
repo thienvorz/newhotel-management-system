@@ -120,7 +120,7 @@ class InvalidDataTest extends AbstractIntegrationTest {
     }
 
     private ResultActions send(HttpMethod method, String url, String body) throws Exception {
-        var req = request(method, url).header("Authorization", "Bearer " + jwtService.generateAccessToken("manager@hotel.com", "HOTEL_MANAGER"));
+        var req = request(method, url).header("Authorization", "Bearer " + jwtService.generateAccessToken("manager@hotel.com", "HOTEL_MANAGER", 0));
         if (body != null) req.contentType(MediaType.APPLICATION_JSON).content(body);
         return mockMvc.perform(req);
     }

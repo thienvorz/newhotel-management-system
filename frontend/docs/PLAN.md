@@ -1,6 +1,6 @@
 # Kế hoạch frontend
 
-Viết lại `frontend/` bằng React, chia 5 PR (PR 4 tách thành 4a và 4b), mỗi session làm một PR. Backend đã xong: **không sửa backend**, thiếu API thì báo chủ dự án trước. Ngoại lệ duy nhất đã duyệt: API lịch phòng.
+Viết lại `frontend/` bằng React, chia 5 PR (PR 4 tách thành 4a và 4b), mỗi session làm một PR. Từ PR 6 trở đi là tính năng mới, làm cả backend lẫn frontend. PR 1 đến 5 **không sửa backend**, thiếu API thì báo chủ dự án trước. Ngoại lệ duy nhất đã duyệt: API lịch phòng.
 
 Đọc thêm: [decisions.md](decisions.md) (vì sao chọn như vậy), [measurements/](measurements/README.md) (số đo), [../README.md](../README.md) (cách chạy).
 
@@ -12,8 +12,10 @@ Viết lại `frontend/` bằng React, chia 5 PR (PR 4 tách thành 4a và 4b), 
 | 2 | Đặt phòng, chờ thanh toán, đơn của tôi, huỷ đơn | Đã merge (#14) |
 | 3 | Flash sale có hàng đợi | Đã merge (#15) |
 | 4a | API lịch phòng; manager: khách sạn, phòng, đơn, check-in, check-out; trang admin | Đã merge (#16) |
-| 4b | Manager: giao diện lịch phòng và flash sale | Xong code, chờ merge (nhánh `feat/frontend-calendar`) |
-| 5 | Đo tổng thể và tối ưu | Chưa |
+| 4b | Manager: giao diện lịch phòng và flash sale | Đã merge (#17) |
+| 6 | Hồ sơ người dùng: ảnh, tên, số điện thoại, đổi mật khẩu (sửa cả backend) | Xong code, chờ merge (nhánh `feat/user-profile`) |
+| 7 | Khách sạn: tải nhiều ảnh, ảnh bìa, số điện thoại, giờ nhận và trả phòng, nội quy, chống ghi đè, mở lại khách sạn (sửa cả backend) | Chưa |
+| 5 | Đo tổng thể và tối ưu | Chưa, để sau các tính năng |
 
 ## Quy tắc chung
 

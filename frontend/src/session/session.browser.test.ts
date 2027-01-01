@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { api } from '../api/client.ts'
 import { server } from '../test/server.ts'
 import { accessToken } from '../test/tokens.ts'
-import { currentUser, loadSession, logout, refresh } from './session.ts'
+import { changePassword, currentUser, loadSession, logout, refresh } from './session.ts'
 import { deleteTokens, readTokens, writeTokens } from './store.ts'
 
 /** Behaves like AuthService: each refresh token works once, and using one again ends every session. */
@@ -98,6 +98,83 @@ describe('when refreshing fails', () => {
     await expect(mine()).rejects.toThrow()
     expect(currentUser()?.email).toBe('an@example.com')
     expect((await readTokens())?.refreshToken).toBe('r1')
+  })
+})
+
+describe('changing the password', () => {
+  const request = { currentPassword: 'old-password', newPassword: 'new-password' }
+  const session = (serial: number) => ({ accessToken: accessToken(serial), refreshToken: `r${serial}`, tokenType: 'Bearer', expiresInMs: 1 })
+  const stored = async () => (await readTokens())?.refreshToken
+
+  /** Like AuthService: every earlier session ends, and the answer starts a new one. */
+  function changing(state: ReturnType<typeof backend>, answer: () => Promise<Response> | Response = () => HttpResponse.json(session(state.serial))) {
+    const sent = { count: 0 }
+    server.use(
+      http.put('/api/v1/me/password', async ({ request }) => {
+        sent.count++
+        if (request.headers.get('Authorization') !== `Bearer ${accessToken(state.serial)}`) return new HttpResponse(null, { status: 401 })
+        state.serial += 10
+        return answer()
+      }),
+    )
+    return sent
+  }
+
+  it('renews an expired access token first and keeps the new session', async () => {
+    const sent = changing(backend())
+    await changePassword(request)
+    expect(sent.count).toBe(2)
+    expect(await stored()).toBe('r12')
+    expect((await mine()).response.status).toBe(200)
+  })
+
+  it('makes other requests wait, which would otherwise end the session', async () => {
+    const state = backend()
+    await refresh(expired)
+    changing(state, async () => {
+      await delay(150)
+      return HttpResponse.json(session(state.serial))
+    })
+    const change = changePassword(request)
+    await delay(50)
+    const other = mine() // its token has just stopped working
+    await change
+    expect((await other).response.status).toBe(200)
+    expect(state.refreshes).toBe(1)
+  })
+
+  it('keeps the session if the current password is wrong', async () => {
+    backend()
+    server.use(http.put('/api/v1/me/password', () => HttpResponse.json({ status: 422 }, { status: 422 })))
+    await expect(changePassword(request)).rejects.toMatchObject({ status: 422 })
+    expect(await stored()).toBe('r1')
+  })
+
+  it('signs in with the new password if the answer got lost', async () => {
+    const state = backend()
+    await refresh(expired)
+    changing(state, () => HttpResponse.error())
+    server.use(http.post('/api/v1/auth/login', () => HttpResponse.json(session(state.serial))))
+    await changePassword(request)
+    expect(await stored()).toBe('r12')
+  })
+
+  it('reports the failure if the password did not change', async () => {
+    backend()
+    server.use(
+      http.put('/api/v1/me/password', () => HttpResponse.error()),
+      http.post('/api/v1/auth/login', () => new HttpResponse(null, { status: 401 })),
+    )
+    await expect(changePassword(request)).rejects.toThrow()
+    expect(await stored()).toBe('r1')
+  })
+
+  it('does not change the password of someone who signed in from another tab', async () => {
+    const sent = changing(backend())
+    await writeTokens({ accessToken: accessToken(9, 'binh@example.com'), refreshToken: 'other' })
+    await expect(changePassword(request)).rejects.toMatchObject({ status: 401 })
+    expect(sent.count).toBe(0)
+    expect(currentUser()?.email).toBe('binh@example.com')
   })
 })
 

@@ -1,4 +1,4 @@
-import { toFailure } from '../api/failure.ts'
+import { ApiFailure, isAnswer, toFailure } from '../api/failure.ts'
 import type { components } from '../api/schema'
 import { oneAtATime } from '../lib/lock.ts'
 import { deleteTokens, readTokens, writeTokens, type Tokens } from './store.ts'
@@ -7,7 +7,7 @@ import { userFrom, type User } from './user.ts'
 type Schemas = components['schemas']
 
 const LOCK = 'hotel-session'
-const REFRESH_TIMEOUT_MS = 20_000
+const TIMEOUT_MS = 20_000
 
 /** This tab's copy, for rendering and for request headers. The one in IndexedDB decides. */
 let tokens: Tokens | null = null
@@ -98,15 +98,62 @@ export function refresh(rejectedAccessToken: string): Promise<Tokens | null> {
       show(stored)
       return stored
     }
-    const response = await post('refresh', { refreshToken: stored.refreshToken }, { signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS) })
-    if (response.status === 401) {
-      await save(null)
-      return null
+    return renew(stored)
+  })
+}
+
+/** Only while holding the lock. */
+async function renew(stored: Tokens): Promise<Tokens | null> {
+  const response = await post('refresh', { refreshToken: stored.refreshToken }, { signal: AbortSignal.timeout(TIMEOUT_MS) })
+  if (response.status === 401) {
+    await save(null)
+    return null
+  }
+  return accept(response)
+}
+
+async function accept(response: Response): Promise<Tokens> {
+  if (!response.ok) throw await toFailure(response)
+  const next = (await response.json()) as Schemas['AuthResponse']
+  await save(next)
+  return next
+}
+
+/**
+ * The server ends every session of the user, this one too, and answers with tokens for a new one.
+ * Holds the lock all along: a tab refreshing in between would find its token gone and sign out.
+ */
+export function changePassword(request: Schemas['ChangePasswordRequest']): Promise<void> {
+  return exclusively(async () => {
+    const email = user?.email
+    const send = (tokens: Tokens) =>
+      fetch('/api/v1/me/password', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokens.accessToken}` },
+        body: JSON.stringify(request),
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      })
+
+    const stored = await readTokens()
+    if (!email || !stored || userFrom(stored.accessToken)?.email !== email) {
+      show(stored ?? null) // signed out, or in as someone else, from another tab
+      throw new ApiFailure(401, null, null)
     }
-    if (!response.ok) throw await toFailure(response)
-    const next = (await response.json()) as Schemas['AuthResponse']
-    await save(next)
-    return next
+    try {
+      let response = await send(stored)
+      if (response.status === 401) {
+        const next = await renew(stored)
+        if (next) response = await send(next)
+      }
+      await accept(response)
+    } catch (error) {
+      if (isAnswer(error)) throw error
+      // The answer got lost, and the password may have changed: then this session is over, and
+      // the new password works.
+      const signedIn = await post('login', { email, password: request.newPassword }, { signal: AbortSignal.timeout(TIMEOUT_MS) }).catch(() => null)
+      if (!signedIn?.ok) throw error
+      await accept(signedIn)
+    }
   })
 }
 

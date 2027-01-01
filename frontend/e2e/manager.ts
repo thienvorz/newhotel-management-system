@@ -10,6 +10,8 @@ const run = promisify(execFile)
 
 /** The API takes no booking for today, so bookings are put into the test stack's own database. */
 export async function sql(statement: string) {
+  // E2E_URL chooses the stack for the browser only. Without this, its tests would write to the default one.
+  if (process.env.E2E_URL && !process.env.COMPOSE_PROJECT_NAME) throw new Error('With E2E_URL, set COMPOSE_PROJECT_NAME to the project of the same stack')
   const { stdout } = await run('docker', ['compose', '-f', 'e2e/docker-compose.yml', 'exec', '-T', 'postgres', 'psql', '-U', 'hotel', '-d', 'hotel_reservation', '-v', 'ON_ERROR_STOP=1', '-qtAc', statement])
   return stdout.trim()
 }

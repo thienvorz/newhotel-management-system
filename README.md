@@ -15,6 +15,7 @@ An enterprise-grade, event-driven hotel booking backend in the spirit of Booking
 | Persistence | Spring Data JPA, Hibernate, PostgreSQL, Flyway |
 | Caching / Locking | Redis (cache, distributed lock, flash sale queue) |
 | Messaging | Apache Kafka (event-driven) |
+| Photos | S3-compatible object storage (AWS SDK v2; VersityGW in Docker Compose) |
 | Mapping / Boilerplate | MapStruct, Lombok |
 | Docs | springdoc OpenAPI / Swagger UI |
 | Testing | JUnit 5, Mockito, Testcontainers |
@@ -134,11 +135,32 @@ A partial unique index allows one checked-in reservation per room, so two guests
 ## Accounts and sessions
 
 - **Refresh tokens work once**: each refresh returns a new one. If an old one is used again it was copied, so every session of that user ends.
+- **Changing the password** (`PUT /me/password`) ends every other session at once and returns new tokens for this device. Access tokens carry a number that is stored with the user and raised by the change, so no list of revoked tokens is needed. Wrong guesses at the current password count as failed logins.
 - **Logout** (`POST /auth/logout`) deletes the refresh token. The access token still works until it expires, at most 15 minutes.
 - **Disabled accounts** are locked out at once, even with a valid token.
 - **Failed logins** are limited per 15 minutes: 5 per account and address, 50 per address, 100 per account. Further attempts get `429` with `Retry-After`.
 - **Health and metrics** are on port 8081 without a login, so never expose that port.
 - **Unexpected errors** return a generic message; the details are only in the log.
+
+---
+
+## Profiles and photos
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /me`, `PUT /me` | Name and phone number |
+| `PUT /me/photo`, `DELETE /me/photo` | Upload (JPEG, PNG or WebP, at most 10 MB) or remove the photo |
+| `GET /images/{id}/{width}.jpg` | A photo; profile photos are 96 and 256 pixels wide |
+
+- **Uploads are not trusted**: the content decides the type, not the name. Photos over 50 megapixels are refused from the header alone, because a few kilobytes can claim to hold gigabytes of pixels.
+- **Only pixels are kept**: each photo is drawn anew as JPEG, turned upright first. GPS position, camera data and anything hidden in the file are gone.
+- **Memory is shared by pixels**: large photos are decoded with pixels skipped, and all decoding at one moment shares a budget of 50 megapixels per instance.
+- **Any instance serves any photo**: they are in object storage, not on a local disk. The bucket stays private.
+- **Cached forever**: a new photo gets a new id, so browsers never ask twice.
+- **Nothing is left behind**: a photo is recorded in the database before it is stored. An hourly job deletes those older than an hour that no user refers to.
+- **If the storage is down**, photos fail with a `503` and everything else goes on.
+
+Any S3 service works: set `IMAGE_STORAGE_ENDPOINT`, `IMAGE_STORAGE_REGION`, `IMAGE_STORAGE_ACCESS_KEY`, `IMAGE_STORAGE_SECRET_KEY` and `IMAGE_STORAGE_BUCKET`.
 
 ---
 
@@ -187,7 +209,7 @@ printf 'JWT_SECRET=%s\nPAYMENT_WEBHOOK_SECRET=%s\nDEMO_ACCOUNTS=true\n' \
 docker compose up --build
 ```
 
-This starts Postgres, Redis, Zookeeper, Kafka, Prometheus, Grafana, and the app.
+This starts Postgres, Redis, the photo storage, Zookeeper, Kafka, Prometheus, Grafana, and the app.
 
 | Service | URL |
 |---------|-----|
@@ -200,7 +222,7 @@ This starts Postgres, Redis, Zookeeper, Kafka, Prometheus, Grafana, and the app.
 ### Run locally (infra in Docker, app in IDE)
 
 ```bash
-docker compose up postgres redis kafka zookeeper
+docker compose up postgres redis image-storage kafka zookeeper
 mvn spring-boot:run
 ```
 
@@ -241,8 +263,8 @@ A Postman collection lives in [`docs/postman_collection.json`](docs/postman_coll
 mvn test
 ```
 
-- **Unit**: `JwtServiceTest`, `PaymentGatewayFactoryTest`
-- **Integration**: `FlashSaleTest`, `ManagerApiTest`, `AuthSecurityTest`, `ActuatorExposureTest`, `InvalidDataTest`, `RedisOutageTest`, `AdminDashboardTest`, `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
+- **Unit**: `ImageProcessorTest`, `JwtServiceTest`, `PaymentGatewayFactoryTest`
+- **Integration**: `ProfileTest`, `FlashSaleTest`, `ManagerApiTest`, `AuthSecurityTest`, `ActuatorExposureTest`, `InvalidDataTest`, `RedisOutageTest`, `AdminDashboardTest`, `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres, Redis and S3 storage)
 - **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one gets the room, the rest are rejected as unavailable, and the database agrees
 - **Load**: k6 scenarios, how to run them and results in [`load-test/`](load-test/README.md)
 
@@ -260,6 +282,7 @@ src/main/java/com/hotelreservation
 ├── event           # Kafka events, producer, consumers
 ├── exception       # global handler + custom errors
 ├── flashsale       # flash sales and their queue
+├── image           # photo processing and storage
 ├── lock            # Redis distributed lock
 ├── mapper          # MapStruct mappers
 ├── notification    # Observer channels (Email/SMS)

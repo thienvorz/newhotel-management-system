@@ -28,6 +28,19 @@ services:
       timeout: 5s
       retries: 5
 
+  image-storage:
+    image: versity/versitygw:v1.12.0   # S3 protocol on top of a folder
+    container_name: hre-image-storage
+    environment:
+      ROOT_ACCESS_KEY: hotel
+      ROOT_SECRET_KEY: hotel_pass
+      VGW_BACKEND: posix
+      VGW_BACKEND_ARG: /data
+    ports:
+      - "127.0.0.1:7070:7070"   # for running the app outside Docker
+    volumes:
+      - imagedata:/data
+
   zookeeper:
     image: confluentinc/cp-zookeeper:7.6.1
     container_name: hre-zookeeper
@@ -79,6 +92,8 @@ services:
         condition: service_healthy
       kafka:
         condition: service_started
+      image-storage:
+        condition: service_started
     ports:
       - "8080:8080"
       - "127.0.0.1:8081:8081"   # health and metrics, this machine only
@@ -93,6 +108,10 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       SPRING_DATA_REDIS_PORT: 6379
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      IMAGE_STORAGE_ENDPOINT: http://image-storage:7070
+      IMAGE_STORAGE_ACCESS_KEY: hotel
+      IMAGE_STORAGE_SECRET_KEY: hotel_pass
 
 volumes:
   pgdata:
+  imagedata:

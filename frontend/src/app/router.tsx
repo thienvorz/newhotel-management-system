@@ -33,6 +33,10 @@ export const router = createBrowserRouter([
           { path: 'sign-in', lazy: () => import('../session/LoginPage.tsx') },
           { path: 'register', lazy: () => import('../session/RegisterPage.tsx') },
           {
+            element: <RequireRole roles={['CUSTOMER', 'HOTEL_MANAGER', 'ADMIN']} />,
+            children: [{ path: 'account', lazy: () => import('../account/AccountPage.tsx') }],
+          },
+          {
             element: <RequireRole roles={['CUSTOMER']} />,
             children: [
               { path: 'hotels/:id/rooms/:roomId/book', lazy: () => import('../booking/BookPage.tsx') },

@@ -30,4 +30,9 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Transactional
     @Query("update RefreshToken r set r.revoked = true where r.user.id = :userId")
     void revokeAllForUser(Long userId);
+
+    @Modifying
+    @Transactional
+    @Query("delete from RefreshToken r where r.user.id = :userId")
+    void deleteAllForUser(Long userId);
 }

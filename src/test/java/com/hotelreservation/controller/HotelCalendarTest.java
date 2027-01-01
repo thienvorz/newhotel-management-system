@@ -52,8 +52,8 @@ class HotelCalendarTest extends AbstractIntegrationTest {
         hotel = hotel(user(email));
         room = room(hotel, "101");
         other = room(hotel, "102");
-        owner = jwtService.generateAccessToken(email, "HOTEL_MANAGER");
-        customer = jwtService.generateAccessToken("customer@hotel.com", "CUSTOMER");
+        owner = jwtService.generateAccessToken(email, "HOTEL_MANAGER", 0);
+        customer = jwtService.generateAccessToken("customer@hotel.com", "CUSTOMER", 0);
     }
 
     @Test
@@ -124,8 +124,8 @@ class HotelCalendarTest extends AbstractIntegrationTest {
         String url = url(0, 30);
         send(GET, url, null, null).andExpect(status().isUnauthorized());
         send(GET, url, customer, null).andExpect(status().isForbidden());
-        send(GET, url, jwtService.generateAccessToken("manager@hotel.com", "HOTEL_MANAGER"), null).andExpect(status().isForbidden());
-        send(GET, url, jwtService.generateAccessToken("admin@hotel.com", "ADMIN"), null).andExpect(status().isOk());
+        send(GET, url, jwtService.generateAccessToken("manager@hotel.com", "HOTEL_MANAGER", 0), null).andExpect(status().isForbidden());
+        send(GET, url, jwtService.generateAccessToken("admin@hotel.com", "ADMIN", 0), null).andExpect(status().isOk());
         send(GET, url.replace("hotels/" + hotel, "hotels/999999999"), owner, null).andExpect(status().isNotFound());
     }
 

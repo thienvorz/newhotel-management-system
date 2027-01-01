@@ -3,9 +3,9 @@ import { expect, PASSWORD, signIn, signOut, test } from './fixtures.ts'
 test('registers, signs out and signs in again', async ({ page, customer }) => {
   await signOut(page)
   await signIn(page, customer, PASSWORD)
-  await expect(page.getByText(customer)).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Account: E2E Guest' })).toBeVisible()
   await page.reload()
-  await expect(page.getByText(customer)).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Account: E2E Guest' })).toBeVisible()
 })
 
 test('explains what is wrong', async ({ page, customer }) => {
@@ -44,9 +44,9 @@ test('does not send a customer to a page a manager wanted', async ({ page }) => 
 })
 
 const ROLES = [
-  { email: 'customer@hotel.com', home: '/', allowed: ['/my-bookings'], denied: ['/manage', '/admin'] },
-  { email: 'manager@hotel.com', home: '/manage', allowed: ['/manage'], denied: ['/my-bookings', '/admin'] },
-  { email: 'admin@hotel.com', home: '/admin', allowed: ['/manage', '/admin'], denied: ['/my-bookings'] },
+  { email: 'customer@hotel.com', home: '/', allowed: ['/my-bookings', '/account'], denied: ['/manage', '/admin'] },
+  { email: 'manager@hotel.com', home: '/manage', allowed: ['/manage', '/account'], denied: ['/my-bookings', '/admin'] },
+  { email: 'admin@hotel.com', home: '/admin', allowed: ['/manage', '/admin', '/account'], denied: ['/my-bookings'] },
 ]
 for (const { email, home, allowed, denied } of ROLES) {
   test(`${email} sees only the pages of that role`, async ({ page }) => {

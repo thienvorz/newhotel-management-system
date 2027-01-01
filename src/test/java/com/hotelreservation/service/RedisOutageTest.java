@@ -99,7 +99,7 @@ class RedisOutageTest extends AbstractIntegrationTest {
     void hotelsCanBeReadAndChanged() throws Exception {
         String url = "/api/v1/hotels/" + hotelId;
         mockMvc.perform(get(url)).andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Outage"));
-        mockMvc.perform(put(url).header("Authorization", "Bearer " + jwtService.generateAccessToken("manager@hotel.com", "HOTEL_MANAGER"))
+        mockMvc.perform(put(url).header("Authorization", "Bearer " + jwtService.generateAccessToken("manager@hotel.com", "HOTEL_MANAGER", 0))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Renamed\",\"city\":\"Hue\",\"starRating\":3}"))
                 .andExpect(status().isOk());
         mockMvc.perform(get(url)).andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Renamed"));

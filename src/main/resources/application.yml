@@ -5,6 +5,10 @@ server:
 spring:
   config:
     import: "optional:file:.env[.properties]"  # secrets for running outside Docker, see .env.example
+  servlet:
+    multipart:
+      max-file-size: 10MB                      # one photo from a phone
+      max-request-size: 11MB
   task:
     scheduling:
       pool:
@@ -80,6 +84,13 @@ app:
     admit-interval: PT0.5S                     # how often the next customers are let in
     release-interval: PT1M                     # how often unsold rooms of ended sales are released
     queue-enabled: true                        # false only to measure what the queue is worth, see load-test
+  images:
+    storage:                                   # anything that speaks the S3 protocol
+      endpoint: ${IMAGE_STORAGE_ENDPOINT:http://localhost:7070}
+      region: ${IMAGE_STORAGE_REGION:us-east-1}
+      access-key: ${IMAGE_STORAGE_ACCESS_KEY:hotel}
+      secret-key: ${IMAGE_STORAGE_SECRET_KEY:hotel_pass}
+      bucket: ${IMAGE_STORAGE_BUCKET:hotel-images}  # private, photos are served by the app
   search:
     cache-enabled: true
     fresh-for: PT20S                           # after this, results are served while one request reloads them

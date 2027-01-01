@@ -12,6 +12,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.util.UUID;
+
 @Entity
 @Table(name = "users")
 @Getter
@@ -37,4 +39,14 @@ public class User extends BaseEntity {
     @Column(nullable = false)
     @Builder.Default
     private boolean enabled = true;
+
+    @Column(length = 32)
+    private String phone;
+
+    @Column(name = "photo_id")
+    private UUID photoId;
+
+    /** Access tokens carry this number and stop working once it changes. */
+    @Column(name = "session_epoch", nullable = false)
+    private int sessionEpoch;
 }
