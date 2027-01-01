@@ -13,7 +13,7 @@ An enterprise-grade, event-driven hotel booking backend in the spirit of Booking
 | Language / Framework | Java 21, Spring Boot 3.3 |
 | Security | Spring Security, JWT (access + refresh), BCrypt, method-level `@PreAuthorize` |
 | Persistence | Spring Data JPA, Hibernate, PostgreSQL, Flyway |
-| Caching / Locking | Redis (cache, session, distributed lock, rate limiting) |
+| Caching / Locking | Redis (cache, distributed lock) |
 | Messaging | Apache Kafka (event-driven) |
 | Mapping / Boilerplate | MapStruct, Lombok |
 | Docs | springdoc OpenAPI / Swagger UI |
@@ -172,7 +172,7 @@ mvn test
 - **Unit**: `JwtServiceTest`, `PaymentGatewayFactoryTest`
 - **Integration**: `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
 - **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one gets the room, the rest are rejected as unavailable, and the database agrees
-- **Load**: k6 script in [`docs/loadtest.k6.js`](docs/loadtest.k6.js)
+- **Load**: k6 scenarios, how to run them and results in [`load-test/`](load-test/README.md)
 
 ---
 
@@ -181,7 +181,7 @@ mvn test
 ```
 src/main/java/com/hotelreservation
 ├── HotelReservationApplication.java
-├── config          # Security, Redis, Kafka topics, OpenAPI
+├── config          # Security, cache, Kafka topics, OpenAPI
 ├── controller      # REST endpoints
 ├── domain          # JPA entities + enums
 ├── dto             # request/response records
@@ -196,7 +196,8 @@ src/main/java/com/hotelreservation
 ├── security        # JWT filter/service, user details
 └── service         # business logic incl. reservation engine
 src/main/resources/db/migration   # Flyway V1 schema, V2 seed
-docs/                              # diagrams, Postman, load test
+docs/                              # diagrams, Postman
+load-test/                         # k6 scenarios and results
 ```
 
 See [`docs/DIAGRAMS.md`](docs/DIAGRAMS.md) for the ERD and booking sequence diagram.

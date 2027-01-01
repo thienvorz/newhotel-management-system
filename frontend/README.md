@@ -22,7 +22,7 @@ frontend/
 ├── css/styles.css      # full design system (clay + paper, Fraunces/Inter)
 ├── js/
 │   ├── app.js          # routes + guards + bootstrap
-│   ├── config.js       # API base, roles, gateways
+│   ├── config.js       # API base, gateways
 │   ├── api.js          # fetch wrapper: JWT header, error parsing, 401 refresh
 │   ├── auth.js         # token storage, JWT decode, role checks
 │   ├── router.js       # tiny hash router with route guards

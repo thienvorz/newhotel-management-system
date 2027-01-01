@@ -27,6 +27,4 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     List<Long> findExpiredIds(@Param("cutoff") Instant cutoff);
 
     long countByStatus(ReservationStatus status);
-
-    List<Reservation> findByStatusIn(List<ReservationStatus> statuses);
 }
