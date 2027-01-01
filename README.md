@@ -81,6 +81,17 @@ A scheduler (`ReservationScheduler`) reclaims inventory from `PAYMENT_PENDING` r
 
 ---
 
+## Accounts and sessions
+
+- **Refresh tokens work once**: each refresh returns a new one. If an old one is used again it was copied, so every session of that user ends.
+- **Logout** (`POST /auth/logout`) deletes the refresh token. The access token still works until it expires, at most 15 minutes.
+- **Disabled accounts** are locked out at once, even with a valid token.
+- **Failed logins** are limited per 15 minutes: 5 per account and address, 50 per address, 100 per account. Further attempts get `429` with `Retry-After`.
+- **Health and metrics** are on port 8081 without a login, so never expose that port.
+- **Unexpected errors** return a generic message; the details are only in the log.
+
+---
+
 ## Availability search and caching
 
 `POST /hotels/search` returns only hotels with a room free on every night of the stay, with the lowest price and room count. One SQL query finds and pages the hotels, two more load images and amenities, however many hotels are on the page.
@@ -123,7 +134,7 @@ This starts Postgres, Redis, Zookeeper, Kafka, Prometheus, Grafana, and the app.
 |---------|-----|
 | API | http://localhost:8080 |
 | Swagger UI | http://localhost:8080/swagger-ui.html |
-| Actuator health | http://localhost:8080/actuator/health |
+| Actuator health | http://localhost:8081/actuator/health (this machine only) |
 | Prometheus | http://localhost:9090 |
 | Grafana | http://localhost:3000 (admin/admin) |
 
@@ -131,10 +142,12 @@ This starts Postgres, Redis, Zookeeper, Kafka, Prometheus, Grafana, and the app.
 
 ```bash
 docker compose up postgres redis kafka zookeeper
-mvn spring-boot:run
+DEMO_ACCOUNTS=true mvn spring-boot:run
 ```
 
 ### Seeded accounts (password: `password123`)
+
+They can sign in only when `DEMO_ACCOUNTS=true`, which Docker Compose sets. Without it, create the first admin by registering an account and then running `UPDATE users SET role = 'ADMIN' WHERE email = '...'`.
 
 | Role | Email |
 |------|-------|
@@ -170,7 +183,7 @@ mvn test
 ```
 
 - **Unit**: `JwtServiceTest`, `PaymentGatewayFactoryTest`
-- **Integration**: `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
+- **Integration**: `AuthSecurityTest`, `ActuatorExposureTest`, `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres + Redis)
 - **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one gets the room, the rest are rejected as unavailable, and the database agrees
 - **Load**: k6 scenarios, how to run them and results in [`load-test/`](load-test/README.md)
 

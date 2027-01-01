@@ -1,6 +1,7 @@
 // Shared UI helpers: toasts, currency, star rows, a deterministic gradient for
 // hotel imagery, and the top navigation bar rendered from auth state.
-import { currentUser, isAuthenticated, clearTokens } from "./auth.js";
+import { api } from "./api.js";
+import { currentUser, isAuthenticated, clearTokens, getTokens } from "./auth.js";
 import { navigate } from "./router.js";
 
 export const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
@@ -55,6 +56,8 @@ export function renderTopbar() {
   const acct = document.getElementById("acct");
   if (acct) {
     acct.onclick = () => {
+      const refreshToken = getTokens()?.refreshToken;
+      if (refreshToken) api.logout(refreshToken).catch(() => {}); // sign out here even if the server is unreachable
       clearTokens();
       toast("Signed out");
       navigate("/login");

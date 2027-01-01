@@ -18,7 +18,7 @@ async function raw(path, { method = "GET", body, auth = true, headers: extraHead
 
   // Try a single silent refresh on expiry, then replay the request.
   if (res.status === 401 && auth && !_retried && tokens?.refreshToken) {
-    const refreshed = await tryRefresh(tokens.refreshToken);
+    const refreshed = await refreshOnce(tokens.refreshToken);
     if (refreshed) return raw(path, { method, body, auth, headers: extraHeaders, _retried: true });
     clearTokens();
   }
@@ -37,7 +37,19 @@ async function raw(path, { method = "GET", body, auth = true, headers: extraHead
   return text ? JSON.parse(text) : null;
 }
 
+// A refresh token works once, and using it twice ends every session of the user. So only one
+// request refreshes at a time, across all tabs (Web Locks need HTTPS or localhost).
+let refreshing = null;
+function refreshOnce(usedToken) {
+  const locked = (fn) => (navigator.locks ? navigator.locks.request("aster.refresh", fn) : fn());
+  refreshing ??= locked(() => tryRefresh(usedToken)).finally(() => (refreshing = null));
+  return refreshing;
+}
+
 async function tryRefresh(refreshToken) {
+  const current = getTokens()?.refreshToken;
+  if (!current) return false; // signed out meanwhile
+  if (current !== refreshToken) return true; // another tab already refreshed
   try {
     const res = await fetch(`${API_BASE}/auth/refresh`, {
       method: "POST",
@@ -64,6 +76,8 @@ export const api = {
   // Auth
   register: (payload) => raw("/auth/register", { method: "POST", body: payload, auth: false }),
   login: (payload) => raw("/auth/login", { method: "POST", body: payload, auth: false }),
+
+  logout: (refreshToken) => raw("/auth/logout", { method: "POST", body: { refreshToken }, auth: false }),
 
   // Search (public)
   searchHotels: (criteria, page = 0, size = 20) =>
