@@ -2,6 +2,7 @@ package com.hotelreservation.config;
 
 import com.hotelreservation.security.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.actuate.autoconfigure.security.servlet.EndpointRequest;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -39,11 +40,12 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
+                // Served only on management.server.port, which must not be reachable from outside.
+                .requestMatchers(EndpointRequest.toAnyEndpoint()).permitAll()
                 .requestMatchers(
                     "/api/v1/auth/**",
                     "/api/v1/hotels/search",
-                    "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**",
-                    "/actuator/**")
+                    "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**")
                 .permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook").permitAll() // checked by signature
                 .requestMatchers(HttpMethod.GET, "/api/v1/hotels/*", "/api/v1/hotels/*/rooms").permitAll()

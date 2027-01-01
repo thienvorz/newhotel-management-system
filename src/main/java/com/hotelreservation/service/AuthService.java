@@ -11,7 +11,9 @@ import com.hotelreservation.exception.BusinessException;
 import com.hotelreservation.repository.RefreshTokenRepository;
 import com.hotelreservation.repository.UserRepository;
 import com.hotelreservation.security.JwtService;
+import com.hotelreservation.security.LoginRateLimiter;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -24,6 +26,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -33,6 +36,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final AuthenticationManager authenticationManager;
+    private final LoginRateLimiter loginRateLimiter;
 
     @Value("${app.jwt.access-token-expiration-ms}")
     private long accessExpirationMs;
@@ -55,22 +59,50 @@ public class AuthService {
         return issueTokens(user);
     }
 
-    public AuthResponse login(LoginRequest req) {
-        authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(req.email(), req.password()));
+    public AuthResponse login(LoginRequest req, String address) {
+        loginRateLimiter.limit(req.email(), address, () -> authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(req.email(), req.password())));
         User user = userRepository.findByEmail(req.email())
                 .orElseThrow(() -> new BusinessException("Invalid credentials", HttpStatus.UNAUTHORIZED));
         return issueTokens(user);
     }
 
-    @Transactional
+    /**
+     * Each refresh token works once. Seeing one again means it was copied, and we can't tell the
+     * thief from the owner, so every session of that user ends and the owner signs in again.
+     */
+    @Transactional(noRollbackFor = BusinessException.class) // the revocation must survive the rejection
     public AuthResponse refresh(RefreshRequest req) {
+        // Lock the user before reading the token, so a thief refreshing at this very moment
+        // can't be handed a new token that the revocation doesn't see.
+        User user = refreshTokenRepository.findUserIdByToken(req.refreshToken())
+                .flatMap(userRepository::findByIdForUpdate)
+                .orElseThrow(this::invalidRefreshToken);
         RefreshToken stored = refreshTokenRepository.findByToken(req.refreshToken())
-                .orElseThrow(() -> new BusinessException("Invalid refresh token", HttpStatus.UNAUTHORIZED));
-        if (stored.isRevoked() || stored.getExpiresAt().isBefore(Instant.now())) {
-            throw new BusinessException("Refresh token expired or revoked", HttpStatus.UNAUTHORIZED);
+                .orElseThrow(this::invalidRefreshToken);
+        if (stored.isRevoked()) {
+            log.warn("Refresh token of user {} was used twice, ending all their sessions", user.getId());
+            refreshTokenRepository.revokeAllForUser(user.getId());
+            throw invalidRefreshToken();
         }
-        return issueTokens(stored.getUser());
+        if (stored.getExpiresAt().isBefore(Instant.now()) || !user.isEnabled()) {
+            throw invalidRefreshToken();
+        }
+        stored.setRevoked(true);
+        return issueTokens(user);
+    }
+
+    /**
+     * Access tokens already issued keep working until they expire (15 minutes). The refresh token
+     * is deleted, not revoked: sending it again is then merely invalid, not a sign of theft.
+     */
+    public void logout(RefreshRequest req) {
+        refreshTokenRepository.deleteByToken(req.refreshToken());
+    }
+
+    /** One message for every reason, so a stolen token reveals nothing about the account. */
+    private BusinessException invalidRefreshToken() {
+        return new BusinessException("Please sign in again", HttpStatus.UNAUTHORIZED);
     }
 
     private AuthResponse issueTokens(User user) {

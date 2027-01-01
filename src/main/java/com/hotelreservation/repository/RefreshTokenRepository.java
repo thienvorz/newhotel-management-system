@@ -11,6 +11,14 @@ import java.util.Optional;
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
     Optional<RefreshToken> findByToken(String token);
 
+    @Query("select r.user.id from RefreshToken r where r.token = :token")
+    Optional<Long> findUserIdByToken(String token);
+
+    @Modifying
+    @Transactional
+    @Query("delete from RefreshToken r where r.token = :token")
+    void deleteByToken(String token);
+
     @Modifying
     @Transactional
     @Query("update RefreshToken r set r.revoked = true where r.user.id = :userId")

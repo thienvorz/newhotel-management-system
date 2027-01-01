@@ -1,3 +1,7 @@
+server:
+  # Behind nginx, take the client address from X-Forwarded-For. Only private addresses are trusted to set it.
+  forward-headers-strategy: native
+
 spring:
   task:
     scheduling:
@@ -26,6 +30,8 @@ spring:
     redis:
       host: ${SPRING_DATA_REDIS_HOST:localhost}
       port: ${SPRING_DATA_REDIS_PORT:6379}
+      connect-timeout: 2s                      # the default is to hang for a minute when Redis is down
+      timeout: 2s
   kafka:
     bootstrap-servers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
@@ -40,6 +46,12 @@ spring:
         spring.json.trusted.packages: "com.hotelreservation.event"
 
 app:
+  demo-accounts: ${DEMO_ACCOUNTS:false}        # let the seeded accounts, whose password is public, sign in
+  login-limit:                                 # failed logins allowed per window, see LoginRateLimiter
+    window: PT15M
+    per-account-and-address: 5
+    per-address: 50
+    per-account: 100
   jwt:
     secret: ${JWT_SECRET:2f5a8c1e9b7d4f6a0c3e5d7b9f1a3c5e7d9b1f3a5c7e9d1b3f5a7c9e1d3b5f7a}
     access-token-expiration-ms: 900000        # 15 minutes
@@ -63,6 +75,8 @@ app:
     keep-for: PT1M                             # results older than this are never served
 
 management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}              # no login needed here: keep it off the internet
   endpoints:
     web:
       exposure:

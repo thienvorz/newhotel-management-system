@@ -81,7 +81,9 @@ services:
         condition: service_started
     ports:
       - "8080:8080"
+      - "127.0.0.1:8081:8081"   # health and metrics, this machine only
     environment:
+      DEMO_ACCOUNTS: "true"     # public passwords: remove before putting this online
       SPRING_PROFILES_ACTIVE: docker
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/hotel_reservation
       SPRING_DATASOURCE_USERNAME: hotel
