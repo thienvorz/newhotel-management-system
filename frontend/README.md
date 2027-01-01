@@ -1,64 +1,52 @@
-# Aster — Frontend
+# Frontend
 
-A dependency-free single-page app for the Hotel Reservation Engine. Vanilla ES
-modules, hash routing, JWT auth with silent refresh, wired to the Spring Boot API.
-No build step, no framework: it runs as-is when served over HTTP.
+Giao diện đặt phòng khách sạn: React 19, TypeScript, Vite, React Router, TanStack Query, Tailwind CSS.
 
-## What’s here
+- [docs/PLAN.md](docs/PLAN.md): kế hoạch và tiến độ
+- [docs/decisions.md](docs/decisions.md): các quyết định kỹ thuật
+- [docs/measurements/](docs/measurements/README.md): số đo và cách đo
 
-| Area | Route | Notes |
-|------|-------|-------|
-| Search | `#/` | Public hotel search (city, dates, rating) |
-| Hotel + booking | `#/hotels/:id` | Room list + booking drawer showing the lock → payment → confirmed lifecycle |
-| My trips | `#/trips` | Auth required; cancel releases inventory |
-| Operations | `#/admin` | ADMIN / HOTEL_MANAGER only; live dashboard metrics |
-| Auth | `#/login` | Sign in + register (new accounts are customers) |
+## Chạy
 
-## Structure
+Cần Node 22.12 trở lên và backend ở cổng 8080.
 
-```
-frontend/
-├── index.html          # shell + module entrypoint
-├── css/styles.css      # full design system (clay + paper, Fraunces/Inter)
-├── js/
-│   ├── app.js          # routes + guards + bootstrap
-│   ├── config.js       # API base, gateways
-│   ├── api.js          # fetch wrapper: JWT header, error parsing, 401 refresh
-│   ├── auth.js         # token storage, JWT decode, role checks
-│   ├── router.js       # tiny hash router with route guards
-│   ├── ui.js           # toast, currency, topbar, shared bits
-│   └── views/          # login, search, hotel, trips, admin
-├── nginx.conf          # SPA fallback + /api reverse proxy to the backend
-└── Dockerfile          # nginx static serve
-```
-
-## Run it
-
-### With the backend (recommended)
-Add this service to the root `docker-compose.yml` and it proxies `/api` to the app:
-
-```yaml
-  web:
-    build: ./frontend
-    container_name: hre-web
-    depends_on:
-      - app
-    ports:
-      - "5173:80"
-```
-
-Then open http://localhost:5173. Seed logins (password `password123`):
-`admin@hotel.com`, `manager@hotel.com`, `customer@hotel.com`.
-
-### Standalone (any static server)
 ```bash
-cd frontend
-python3 -m http.server 5173
+npm ci
+npm run dev          # http://localhost:5174, /api được chuyển tới 127.0.0.1:8080
 ```
-Set `window.__API_BASE__` in `index.html` if the API isn’t reachable at `/api/v1`.
 
-## Design
+Backend ở nơi khác: đặt biến `API_URL`. Bản production là image Docker của folder này (nginx, chuyển `/api` tới `app:8080`).
 
-Warm editorial palette (clay accent on paper neutrals, OKLCH throughout),
-Fraunces for display + Inter for UI. The booking drawer visualizes the backend’s
-reservation lifecycle so the concurrency story is legible to a human.
+## Kiểm tra
+
+```bash
+npm run lint
+npm run build        # gồm cả kiểm tra type
+npm run bundle       # giới hạn JavaScript mỗi trang, xem bundle-limits.json
+npm test             # cần: npx playwright install chromium
+```
+
+E2E chạy với backend thật, trong stack riêng ở cổng 15173 và 18082:
+
+```bash
+docker compose -f e2e/docker-compose.yml up -d --build --wait
+npm run seed -- http://127.0.0.1:18082
+npm run e2e
+docker compose -f e2e/docker-compose.yml down
+```
+
+Khi API của backend đổi: `npm run api`, hoặc `npm run api -- http://127.0.0.1:18082`.
+
+## Cấu trúc
+
+```
+src/
+├── api/        # client có type, làm mới phiên khi 401, lỗi
+├── app/        # router, khung trang, phân quyền
+├── session/    # đăng nhập, token, đồng bộ nhiều tab
+├── search/     # tìm phòng
+├── hotel/      # chi tiết khách sạn
+├── trips/      # đơn của tôi
+├── lib/        # ngày, tiền, nhãn
+└── ui/         # thành phần dùng chung
+```

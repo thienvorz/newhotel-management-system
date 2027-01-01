@@ -1,0 +1,9 @@
+.rdp-root {
+  --rdp-accent-color: var(--color-navy-800);
+  --rdp-accent-background-color: var(--color-navy-100);
+  --rdp-today-color: #c2410c;
+  --rdp-day-height: 42px;
+  --rdp-day-width: 42px;
+  --rdp-day_button-height: 40px;
+  --rdp-day_button-width: 40px;
+}
