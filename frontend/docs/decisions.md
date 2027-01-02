@@ -156,13 +156,28 @@ Chờ thanh toán và kết quả cùng nằm ở `/my-bookings/{id}`, nên tả
 - **Tên được rút gọn ở backend.** Rút gọn ở frontend thì tên đầy đủ vẫn nằm trong câu trả lời của API. Có người nhập email hay số điện thoại vào ô tên, nên từ đầu tiên không phải toàn chữ cái thì chỉ giữ một chữ.
 - **Hộp bộ lọc trên điện thoại:** thêm một ô lọc làm nút "Show results" che mất một ô đánh dấu, axe trong E2E báo lỗi. Nay chỉ phần bộ lọc cuộn, hàng nút đứng yên bên dưới.
 
-## 14. Kiểm thử
+## 14. Tích điểm
+
+- **Sổ chỉ ghi thêm, không chỉ lưu một con số.** Mỗi lần cộng hay trừ là một dòng có lý do, nên khách hỏi "sao tôi còn từng này điểm" là trả lời được. Trigger trong database cộng dòng mới vào số dư, và database từ chối sửa sổ hay sửa thẳng số dư. Ghi sai thì thêm một dòng bù.
+- **Vẫn lưu số dư ở bảng riêng (`points_accounts`)** thay vì cộng cả sổ mỗi lần đọc. Quan trọng hơn tốc độ: dòng đó là chỗ để khoá. Hai đơn cùng dùng điểm thì đơn sau phải chờ rồi mới đọc số dư, và `CHECK (balance >= 0)` chặn nếu code có lỗi.
+- **Một điểm bằng đúng một cent,** nên đổi điểm ra tiền không bao giờ phải làm tròn. Chỉ làm tròn xuống khi cộng điểm và khi tính mức tối đa. Backend dùng `BigDecimal`, frontend tính theo cent.
+- **Trừ điểm trong cùng transaction với giữ phòng.** Tách ra hai bước thì mất điện ở giữa là khách mất điểm mà không có phòng.
+- **Trả điểm đúng một lần** dù thanh toán lỗi, hết hạn và khách huỷ xảy ra cùng lúc: cả ba khoá đơn trước, ai tới sau thấy đơn đã huỷ thì dừng. `UNIQUE (reservation_id, type)` là lớp chặn cuối, và cũng làm cho một kỳ ở chỉ được cộng điểm một lần.
+- **Cộng điểm khi trả phòng, không phải khi trả tiền:** tới lúc đó đơn không còn huỷ được, nên không có chuyện phải đòi lại điểm khách đã tiêu.
+- **Hạng tính từ sổ mỗi lần đọc, không lưu.** Kỳ ở cũ hơn 12 tháng tự ra khỏi tổng, không cần job hạ hạng.
+- **Số điểm nằm trong ý định đặt phòng (`intents.ts`).** Gửi lại với key cũ phải gửi đúng số điểm cũ: server coi cùng key mà khác điểm là đơn khác và trả 422. Ý định lưu từ trước khi có tính năng không có `points`, coi như 0.
+- **Không tải được điểm thì vẫn đặt phòng được.** Ô nhập chỉ hiện một câu báo, không chặn nút đặt.
+- **422 khi đặt phòng nghĩa là không đủ điểm** (ví dụ vừa tiêu ở tab khác). Trang tải lại số dư rồi mới báo, để mức tối đa hiện ra là số mới.
+- **Admin bấm Save mà mất câu trả lời:** tự gửi lại với đúng `Idempotency-Key`. Vẫn không rõ thì khoá form và chỉ cho gửi lại đúng lần điều chỉnh đó, vì sửa số rồi gửi bằng key mới có thể cộng hai lần.
+- **Khách không thấy tên admin:** API của khách không trả trường đó, không phải frontend giấu đi.
+
+## 15. Kiểm thử
 
 - **Chromium thật thay cho jsdom:** jsdom không có Web Locks, IndexedDB và `<dialog>`, đúng những thứ cần test.
 - **E2E trên stack riêng** (`e2e/docker-compose.yml`): image thật của backend và nginx, database trong RAM, không đụng dữ liệu phát triển.
 - **Check-in phải có khách tới hôm nay, mà API chỉ nhận đặt từ ngày mai:** E2E ghi thẳng đơn vào Postgres của stack E2E (`sql` trong `e2e/manager.ts`), và mỗi test tự xoá dữ liệu của mình.
 - **Không cho thử lại test lỗi:** test đạt ở lần hai thường đang che một race.
 
-## 15. Phiên bản thư viện
+## 16. Phiên bản thư viện
 
 TypeScript 5.9 và ESLint 9 chứ không phải bản mới nhất: tại 01/2027, `openapi-typescript` và `typescript-eslint` chưa hỗ trợ TypeScript 7, `eslint-plugin-jsx-a11y` chưa hỗ trợ ESLint 10.

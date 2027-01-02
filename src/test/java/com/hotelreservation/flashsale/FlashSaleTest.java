@@ -10,9 +10,11 @@ import com.hotelreservation.dto.reservation.ReservationResponse;
 import com.hotelreservation.event.EventPublisher;
 import com.hotelreservation.exception.BusinessException;
 import com.hotelreservation.exception.ResourceNotFoundException;
+import com.hotelreservation.payment.PaymentWebhook.Outcome;
 import com.hotelreservation.payment.SimulatedWebhookSender;
 import com.hotelreservation.repository.RoomInventoryRepository;
 import com.hotelreservation.security.JwtService;
+import com.hotelreservation.service.PaymentSettlementService;
 import com.hotelreservation.service.ReservationService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -70,6 +73,7 @@ class FlashSaleTest extends AbstractIntegrationTest {
     @Autowired FlashSaleService service;
     @Autowired FlashSaleQueue queue;
     @Autowired ReservationService reservationService;
+    @Autowired PaymentSettlementService settlementService;
     @Autowired RoomInventoryRepository inventory;
     @Autowired TransactionTemplate transactionTemplate;
     @MockBean EventPublisher eventPublisher;
@@ -193,6 +197,26 @@ class FlashSaleTest extends AbstractIntegrationTest {
         send(POST, url + "/queue", first, null).andExpect(status().isConflict()); // has a room
         send(POST, url + "/queue", null, null).andExpect(status().isUnauthorized());
         send(GET, url + "/queue/unknown", null, null).andExpect(status().isNotFound());
+    }
+
+    /** The price is low already: points can't lower it further, but the stay earns some. */
+    @Test
+    void aRoomFromASaleTakesNoPointsButEarnsThem() throws Exception {
+        Long sale = openSale(1);
+        Long customer = customer();
+        jdbc.update("""
+                INSERT INTO points_ledger (customer_id, type, points, reason, adjusted_by, idempotency_key)
+                VALUES (?, 'ADJUSTED', 700, 'Test', 1, ?)""", customer, UUID.randomUUID().toString());
+        join(sale, customer);
+        service.admitNext();
+        send(POST, "/api/v1/flash-sales/" + sale + "/reservations", token(customer), "{\"guests\":2,\"gateway\":\"STRIPE\",\"points\":500}")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.pointsUsed").value(0)).andExpect(jsonPath("$.amountDue").value(1000));
+
+        Long booking = jdbc.queryForObject("SELECT id FROM reservations WHERE flash_sale_id = ?", Long.class, sale);
+        settlementService.settle(booking, Outcome.SUCCEEDED, "tx", new BigDecimal("1000"));
+        jdbc.update("UPDATE reservations SET status = 'CHECKED_IN' WHERE id = ?", booking);
+        send(POST, "/api/v1/manager/hotels/" + hotel + "/reservations/" + booking + "/check-out", manager, null).andExpect(status().isOk());
+        assertThat(count("SELECT balance FROM points_accounts WHERE customer_id = ?", customer)).isEqualTo(5_700);
     }
 
     @Test

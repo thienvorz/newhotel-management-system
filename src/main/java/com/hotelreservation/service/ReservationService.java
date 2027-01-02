@@ -16,6 +16,8 @@ import com.hotelreservation.exception.BusinessException;
 import com.hotelreservation.exception.ResourceNotFoundException;
 import com.hotelreservation.exception.RoomUnavailableException;
 import com.hotelreservation.lock.DistributedLockService;
+import com.hotelreservation.loyalty.LoyaltyService;
+import com.hotelreservation.loyalty.Points;
 import com.hotelreservation.mapper.ReservationMapper;
 import com.hotelreservation.payment.PaymentInitiator;
 import com.hotelreservation.payment.PaymentRequest;
@@ -86,6 +88,7 @@ public class ReservationService {
     private final FlashSaleRepository flashSaleRepository;
     private final PaymentService paymentService;
     private final PaymentInitiator paymentInitiator;
+    private final LoyaltyService loyaltyService;
     private final DistributedLockService lockService;
     private final EventPublisher eventPublisher;
     private final ReservationMapper reservationMapper;
@@ -120,7 +123,7 @@ public class ReservationService {
             // The room may be taken by this very request, sent twice at the same moment.
             return findEarlierAttempt(req, customerId, idempotencyKey).orElseThrow(() -> e);
         }
-        paymentInitiator.start(req.gateway(), new PaymentRequest(reservation.getId(), reservation.getTotalAmount()));
+        paymentInitiator.start(req.gateway(), new PaymentRequest(reservation.getId(), reservation.getAmountDue()));
         return reservationMapper.toResponse(reservation);
     }
 
@@ -160,7 +163,8 @@ public class ReservationService {
         Optional<Reservation> earlier = reservationRepository.findByCustomerIdAndIdempotencyKey(customerId, key);
         earlier.ifPresent(r -> {
             boolean sameBooking = r.getRoomId().equals(req.roomId()) && r.getCheckIn().equals(req.checkIn())
-                    && r.getCheckOut().equals(req.checkOut()) && r.getGuests() == req.guests();
+                    && r.getCheckOut().equals(req.checkOut()) && r.getGuests() == req.guests()
+                    && r.getPointsUsed() == req.points();
             if (!sameBooking) {
                 throw new BusinessException("Idempotency-Key was already used for a different booking", HttpStatus.UNPROCESSABLE_ENTITY);
             }
@@ -221,6 +225,10 @@ public class ReservationService {
         if (req.expectedTotal() != null && req.expectedTotal().compareTo(total) != 0) {
             throw new BusinessException("The price has changed, the stay now costs " + total, HttpStatus.CONFLICT);
         }
+        long maxPoints = Points.maxFor(total);
+        if (req.points() > maxPoints) {
+            throw new BusinessException("At most " + maxPoints + " points can be used for this stay", HttpStatus.UNPROCESSABLE_ENTITY);
+        }
         return assign(rows, Reservation.builder()
                 .customerId(customerId)
                 .hotelId(room.getHotel().getId())
@@ -229,13 +237,17 @@ public class ReservationService {
                 .checkOut(req.checkOut())
                 .guests(req.guests())
                 .totalAmount(total)
+                .pointsUsed(req.points())
                 .status(ReservationStatus.PAYMENT_PENDING)
                 .idempotencyKey(idempotencyKey)
                 .expiresAt(Instant.now().plus(paymentWindowMinutes, ChronoUnit.MINUTES))
                 .build(), req.gateway());
     }
 
-    /** Saves an unpaid reservation and gives it the nights in {@code rows}, which the caller has locked and found free. */
+    /**
+     * Saves an unpaid reservation, gives it the nights in {@code rows}, which the caller has locked and
+     * found free, and takes the points it is partly paid with.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public Reservation assign(List<RoomInventory> rows, Reservation draft, PaymentGateway gateway) {
         Reservation reservation = reservationRepository.save(draft);
@@ -244,6 +256,7 @@ public class ReservationService {
         rows.forEach(r -> { r.setBooked(true); r.setReservationId(reservation.getId()); });
         inventoryRepository.saveAll(rows);
         paymentService.createPending(reservation, gateway);
+        loyaltyService.spend(reservation);
 
         eventPublisher.publish(KafkaTopicsConfig.RESERVATION_CREATED, reservation.getId().toString(),
                 toEvent(reservation));
@@ -260,11 +273,15 @@ public class ReservationService {
         eventPublisher.publish(KafkaTopicsConfig.RESERVATION_CONFIRMED, reservation.getId().toString(), toEvent(reservation));
     }
 
-    /** Caller must hold the reservation's row lock. */
+    /**
+     * The only way a reservation ends up CANCELLED, whether by the customer, a failed payment or its
+     * deadline. Caller must hold its row lock and have checked its status, so that this happens once.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public void cancelAndRelease(Reservation reservation) {
         releaseNightsFrom(reservation, reservation.getCheckIn());
         reservation.setStatus(ReservationStatus.CANCELLED);
+        loyaltyService.giveBack(reservation);
         eventPublisher.publish(KafkaTopicsConfig.RESERVATION_CANCELLED, reservation.getId().toString(), toEvent(reservation));
     }
 

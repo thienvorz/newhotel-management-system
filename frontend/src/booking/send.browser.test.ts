@@ -78,6 +78,19 @@ describe('sending an order', () => {
     expect(await send(newIntent())).toEqual({ kind: 'refused', refusal: 'invalid' })
     expect(keys).toHaveLength(1)
   })
+
+  it('sends the points, and tells when there are too few of them', async () => {
+    const bodies: unknown[] = []
+    server.use(
+      http.post('/api/v1/reservations', async ({ request }) => {
+        bodies.push(await request.json())
+        return HttpResponse.json({ status: 422, message: '' }, { status: 422 })
+      }),
+    )
+    expect(await send({ ...newIntent(), points: 1500 })).toEqual({ kind: 'refused', refusal: 'points' })
+    await send(newIntent()) // saved before there were points
+    expect(bodies).toMatchObject([{ expectedTotal: 300, points: 1500 }, { expectedTotal: 300, points: 0 }])
+  })
 })
 
 describe('the saved order', () => {

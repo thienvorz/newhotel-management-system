@@ -40,7 +40,7 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     /** Stays that touch any day from {@code from} to {@code to}, arrivals and departures included. */
     @Query("""
             select new com.hotelreservation.dto.reservation.HotelReservationResponse(
-                r.id, r.roomId, m.roomNumber, u.fullName, u.email, r.checkIn, r.checkOut, r.guests, r.totalAmount, r.status)
+                r.id, r.roomId, m.roomNumber, u.fullName, u.email, r.checkIn, r.checkOut, r.guests, r.totalAmount, r.pointsUsed, r.status)
             from Reservation r join Room m on m.id = r.roomId join User u on u.id = r.customerId
             where r.hotelId = :hotelId and r.checkIn <= :to and r.checkOut >= :from and r.status in :statuses
             order by r.checkIn, r.id""")

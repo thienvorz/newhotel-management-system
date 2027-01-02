@@ -7,8 +7,8 @@ import type { Intent } from './intents.ts'
 
 type Schemas = components['schemas']
 
-/** Why there is no booking: the room is gone, costs something else now, is being booked by someone, or can't be booked like this. */
-export type Refusal = 'sold-out' | 'price-changed' | 'busy' | 'invalid'
+/** Why there is no booking: the room is gone, costs something else now, is being booked by someone, can't be booked like this, or the points aren't there. */
+export type Refusal = 'sold-out' | 'price-changed' | 'busy' | 'invalid' | 'points'
 
 export type Outcome =
   | { kind: 'booked'; booking: Schemas['ReservationResponse'] }
@@ -66,18 +66,19 @@ async function attempt(intent: Intent, sentBefore: boolean, waits: number[]): Pr
           return unsure && reason === 'busy' ? { kind: 'unsure' } : { kind: 'refused', refusal: reason }
         }
       } else {
-        return { kind: 'refused', refusal: error.status === 404 ? 'sold-out' : 'invalid' }
+        // 422: fewer points left than thought, or more than are allowed for this price. The key alone can't be the reason, as it is never used for two orders.
+        return { kind: 'refused', refusal: error.status === 404 ? 'sold-out' : error.status === 422 ? 'points' : 'invalid' }
       }
     }
     await pause(waits[Math.min(tries, waits.length - 1)] ?? 0)
   }
 }
 
-function post({ key, roomId, checkIn, checkOut, guests, gateway, expectedTotal }: Intent) {
+function post({ key, roomId, checkIn, checkOut, guests, gateway, expectedTotal, points = 0 }: Intent) {
   return unwrap(
     api.POST('/api/v1/reservations', {
       params: { header: { 'Idempotency-Key': key } },
-      body: { roomId, checkIn, checkOut, guests, gateway, expectedTotal },
+      body: { roomId, checkIn, checkOut, guests, gateway, expectedTotal, points },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     }),
   )

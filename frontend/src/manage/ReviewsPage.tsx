@@ -1,17 +1,17 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState, type FormEvent } from 'react'
 import { ApiFailure, describe } from '../api/failure.ts'
-import { formatDay } from '../lib/dates.ts'
+import { formatDate, formatDay } from '../lib/dates.ts'
 import { GivenStars } from '../reviews/GuestRating.tsx'
 import { LongText } from '../reviews/LongText.tsx'
-import { formatDate, refreshReviews } from '../reviews/queries.ts'
+import { refreshReviews } from '../reviews/queries.ts'
 import { RatingBars } from '../reviews/RatingBars.tsx'
 import { ReviewBody } from '../reviews/ReviewBody.tsx'
-import { ShowMore } from '../reviews/ShowMore.tsx'
 import { useUser } from '../session/useUser.ts'
 import { Button, Notice } from '../ui/controls.tsx'
 import { Message, type Said } from '../ui/Message.tsx'
 import { Modal } from '../ui/Modal.tsx'
+import { ShowMore } from '../ui/ShowMore.tsx'
 import { HotelFrame } from './HotelFrame.tsx'
 import { hideReview, ratingQuery, reviewsQuery, sendReply, showReview, type HotelReview } from './reviews.ts'
 
@@ -57,7 +57,7 @@ function Reviews({ hotelId }: { hotelId: number }) {
       ) : (
         <div className="rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
           {rating.data && <RatingBars rating={rating.data} />}
-          <ShowMore query={list} className="mt-5 divide-y divide-slate-200 border-t border-slate-200">
+          <ShowMore query={list} what="reviews" className="mt-5 divide-y divide-slate-200 border-t border-slate-200">
             {reviews.map((review) => (
               <ReviewRow
                 key={review.id}

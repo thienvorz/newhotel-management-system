@@ -14,7 +14,7 @@ export function UnfinishedOrder({ email }: { email: string }) {
   if (state.step === 'ready' && state.refusal) {
     return (
       <div role="alert">
-        <Notice title="This booking was not made">The room is no longer available on these dates, or not at this price. You were not charged.</Notice>
+        <Notice title="This booking was not made">The room is no longer available on these dates, not at this price, or you have fewer points than you wanted to use. You were not charged.</Notice>
       </div>
     )
   }

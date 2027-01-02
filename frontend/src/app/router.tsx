@@ -42,6 +42,7 @@ export const router = createBrowserRouter([
               { path: 'hotels/:id/rooms/:roomId/book', lazy: () => import('../booking/BookPage.tsx') },
               { path: 'my-bookings', lazy: () => import('../trips/TripsPage.tsx') },
               { path: 'my-bookings/:id', lazy: () => import('../trips/TripPage.tsx') },
+              { path: 'points', lazy: () => import('../points/PointsPage.tsx') },
             ],
           },
           {
@@ -60,7 +61,10 @@ export const router = createBrowserRouter([
           },
           {
             element: <RequireRole roles={['ADMIN']} />,
-            children: [{ path: 'admin', lazy: () => import('../admin/DashboardPage.tsx') }],
+            children: [
+              { path: 'admin', lazy: () => import('../admin/DashboardPage.tsx') },
+              { path: 'admin/points', lazy: () => import('../admin/PointsPage.tsx') },
+            ],
           },
           { path: '*', element: <NotFound /> },
         ],

@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
+import { refreshPoints } from '../points/queries.ts'
 import { tripQuery } from '../trips/queries.ts'
 import { deleteIntent, readIntent, sameOrder, saveIntent, type Intent, type Order } from './intents.ts'
 import { sendOrder, type Refusal } from './send.ts'
@@ -42,7 +43,8 @@ export function useOrder(email: string, belongs: (intent: Intent) => boolean) {
       await deleteIntent(email, intent.key)
       void queryClient.invalidateQueries({ queryKey: ['trips', email] })
       const rooms = queryClient.invalidateQueries({ queryKey: ['hotels', intent.hotelId, 'rooms'] })
-      if (outcome.kind === 'refused') await rooms // explained with today's price and rooms, not the old ones
+      const points = refreshPoints(queryClient, email)
+      if (outcome.kind === 'refused') await Promise.all([rooms, points]) // explained with today's price, rooms and points, not the old ones
       if (mounted.current) setState(outcome.kind === 'refused' ? { step: 'ready', refusal: outcome.refusal } : { step: 'ready' })
     },
     [email, navigate, queryClient],

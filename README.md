@@ -81,6 +81,7 @@ It only holds the room and returns `PAYMENT_PENDING`; no lock or DB connection w
 - **Customer submits twice**: the same `Idempotency-Key` returns the same reservation
 - **Price changed meanwhile**: send `expectedTotal`, the price the customer saw, and the booking fails instead of charging a different one
 - **Cancelled after paying**: refunded in full, but only before the check-in day
+- **Partly paid with points**: they are taken in the transaction that holds the room and come back in the one that releases it, see [Loyalty points](#loyalty-points)
 
 Gateways are simulated: they settle after a second and call the webhook over real HTTP.
 
@@ -162,6 +163,39 @@ Guests can review a stay from check-out until 90 days after the check-out date, 
 - **Nothing twice, nothing missing**: reading on starts from the last id, not from a page number, so new reviews don't shift the list.
 - **Seen at once**: the hotel's page reads reviews and rating from the database. Only the search may show a rating that is up to a minute old.
 - **Private**: anyone sees "Jane C.", never the full name, email address, phone number or booking.
+
+---
+
+## Loyalty points
+
+Customers earn points at check-out and can pay for up to 50% of a later booking with them. 100 points are worth $1, so a point is exactly one cent.
+
+| Tier | Paid for stays that ended in the last 12 months | Points per $1 |
+|------|------|------|
+| Member | from $0 | 5 |
+| Silver | from $1,000 | 6 |
+| Gold | from $3,000 | 8 |
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /me/points` | Your balance, tier and the rules |
+| `GET /me/points/history` | What changed it, newest first; send `next` as `before` to read on |
+| `POST /reservations` with `points` | Pay for part of a booking with points |
+| `GET /admin/points?email=` | A customer's balance |
+| `GET /admin/points/{customerId}/history` | The same history, with the admins who made corrections |
+| `POST /admin/points/{customerId}/adjustments` | Add or take away up to 100,000 points, with a reason and an `Idempotency-Key` |
+
+- **A ledger, not a number**: every change is a row in `points_ledger`, and a trigger adds it to the balance. The database refuses to change or delete a row, or to touch the balance in any other way. A mistake is corrected by another row.
+- **Never below zero**: bookings that use points at the same time wait for the customer's row in `points_accounts`, so the second sees what the first left. A `CHECK` backs that up.
+- **Spent with the room or not at all**: points are taken in the transaction that holds the room.
+- **Back exactly once**: a failed payment, the deadline and the customer may all end a booking in the same moment. Each locks the reservation first, and only the first finds it still open. A unique constraint on `(reservation_id, type)` backs that up, and also lets a stay earn points only once.
+- **Paid too late**: the money is refunded. The points came back when the booking expired and don't come back again.
+- **No deadlocks**: everything locks in the same order: reservation, `room_inventory`, `points_accounts`.
+- **The price stays the price**: `totalAmount` is what the stay costs, `amountDue` is what the gateway charges and refunds. Revenue counts money only. Managers see how much of a booking was paid with points.
+- **The server decides**: it works out the limit and the discount from its own price. Using more than allowed or more than there are gives a `422`.
+- **Flash sales** take no points, but earn them.
+
+Stays that ended before this feature earn nothing. Points don't expire.
 
 ---
 
@@ -300,9 +334,9 @@ A Postman collection lives in [`docs/postman_collection.json`](docs/postman_coll
 mvn test
 ```
 
-- **Unit**: `GuestNameTest`, `ImageProcessorTest`, `JwtServiceTest`, `PaymentGatewayFactoryTest`
-- **Integration**: `ReviewTest`, `HotelInfoTest`, `HotelPhotosTest`, `ProfileTest`, `FlashSaleTest`, `ManagerApiTest`, `AuthSecurityTest`, `ActuatorExposureTest`, `InvalidDataTest`, `RedisOutageTest`, `AdminDashboardTest`, `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres, Redis and S3 storage)
-- **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one gets the room, the rest are rejected as unavailable, and the database agrees; `ReviewTest` writes, changes, hides and deletes reviews all at once and compares the hotel's rating with the reviews that are left
+- **Unit**: `PointsTest`, `GuestNameTest`, `ImageProcessorTest`, `JwtServiceTest`, `PaymentGatewayFactoryTest`
+- **Integration**: `LoyaltyTest`, `ReviewTest`, `HotelInfoTest`, `HotelPhotosTest`, `ProfileTest`, `FlashSaleTest`, `ManagerApiTest`, `AuthSecurityTest`, `ActuatorExposureTest`, `InvalidDataTest`, `RedisOutageTest`, `AdminDashboardTest`, `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres, Redis and S3 storage)
+- **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one gets the room, the rest are rejected as unavailable, and the database agrees; `ReviewTest` writes, changes, hides and deletes reviews all at once and compares the hotel's rating with the reviews that are left; `LoyaltyTest` spends, returns and earns the same points from many threads, and compares every balance with its ledger after each test
 - **Load**: k6 scenarios, how to run them and results in [`load-test/`](load-test/README.md)
 
 ---
@@ -321,6 +355,7 @@ src/main/java/com/hotelreservation
 ├── flashsale       # flash sales and their queue
 ├── image           # photo processing and storage
 ├── lock            # Redis distributed lock
+├── loyalty         # points: ledger, tiers, money to points and back
 ├── mapper          # MapStruct mappers
 ├── notification    # Observer channels (Email/SMS)
 ├── payment         # Strategy + Factory (Razorpay/Stripe/PayPal)
@@ -333,4 +368,4 @@ docs/                              # diagrams, Postman
 load-test/                         # k6 scenarios and results
 ```
 
-See [`docs/DIAGRAMS.md`](docs/DIAGRAMS.md) for the ERD and booking sequence diagram.
+See [`docs/DIAGRAMS.md`](docs/DIAGRAMS.md) for the ERD and the sequence diagrams.

@@ -24,6 +24,11 @@ const NULLABLE = {
   RoomResponse: ['features'],
   ReservationResponse: ['expiresAt'],
   MyProfile: ['phone', 'photoId'],
+  PointsResponse: ['nextTier', 'toNextTier'],
+  CursorPagePointsEntryResponse: ['next'],
+  CursorPagePointsEntryForAdmin: ['next'],
+  PointsEntryResponse: ['reservationId', 'reason'],
+  PointsEntryForAdmin: ['reservationId', 'reason', 'adjustedBy', 'adjustedByEmail'],
   CalendarBlock: ['reservationId', 'reservationStatus', 'guestName', 'flashSaleId', 'flashSaleName'],
 }
 const OMITTED = { QueueStatus: ['ahead', 'secondsLeft', 'roomsLeft'] }

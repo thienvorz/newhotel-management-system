@@ -3,8 +3,9 @@ import { useRef } from 'react'
 import { api, unwrap } from '../api/client.ts'
 import { ApiFailure, describe } from '../api/failure.ts'
 import { formatMoney } from '../lib/money.ts'
+import { refreshPoints } from '../points/queries.ts'
 import { Button } from '../ui/controls.tsx'
-import { tripQuery, type Trip } from './queries.ts'
+import { pointsReturned, tripQuery, type Trip } from './queries.ts'
 
 const TIMEOUT_MS = 15_000
 
@@ -34,6 +35,7 @@ export function CancelBooking({ trip, email }: { trip: Trip; email: string }) {
       await queryClient.cancelQueries({ queryKey: query.queryKey })
       queryClient.setQueryData(query.queryKey, cancelled)
       void queryClient.invalidateQueries({ queryKey: ['hotels', trip.hotelId, 'rooms'] })
+      void refreshPoints(queryClient, email)
     },
   })
 
@@ -59,8 +61,9 @@ export function CancelBooking({ trip, email }: { trip: Trip; email: string }) {
         </h2>
         <p className="mt-2 text-slate-700">
           {trip.status === 'CONFIRMED'
-            ? `${formatMoney(trip.totalAmount)} will be refunded in full.`
-            : 'It has not been paid yet. If the payment still goes through, it will be refunded in full.'}{' '}
+            ? `${formatMoney(trip.amountDue)} will be refunded in full.`
+            : 'It has not been paid yet. If the payment still goes through, it will be refunded in full.'}
+          {pointsReturned(trip)}{' '}
           The room will be offered to others, so this can't be undone.
         </p>
         <p role="alert" className="mt-3 text-sm text-red-700 empty:hidden">

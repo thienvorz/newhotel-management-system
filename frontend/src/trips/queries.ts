@@ -2,8 +2,12 @@ import { queryOptions } from '@tanstack/react-query'
 import { api, unwrap } from '../api/client.ts'
 import type { components } from '../api/schema'
 import { serverToday } from '../lib/dates.ts'
+import { count } from '../lib/text.ts'
 
 export type Trip = components['schemas']['ReservationResponse']
+
+/** What a cancellation does with the points. Empty if none were used. */
+export const pointsReturned = ({ pointsUsed }: Trip) => (pointsUsed > 0 ? ` You get your ${count(pointsUsed, 'point')} back as well.` : '')
 
 /** The email keeps one customer's bookings from ever being shown to the next. */
 export const tripsQuery = (email: string) =>

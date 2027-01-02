@@ -175,7 +175,7 @@ public class FlashSaleService {
         Purchase purchase = transactionTemplate.execute(tx -> purchase(saleId, customerId, req));
         Reservation reservation = purchase.reservation();
         if (purchase.isNew()) {
-            paymentInitiator.start(req.gateway(), new PaymentRequest(reservation.getId(), reservation.getTotalAmount()));
+            paymentInitiator.start(req.gateway(), new PaymentRequest(reservation.getId(), reservation.getAmountDue()));
         }
         if (queueEnabled) queue.leave(saleId, customerId);
         return reservationMapper.toResponse(reservation);

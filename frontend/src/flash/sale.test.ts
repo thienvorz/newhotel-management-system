@@ -24,7 +24,7 @@ it("goes by the server's clock, not by that of the device", () => {
 it('recognises a booking from a sale, as bookings do not say where they are from', () => {
   const offer = { hotelId: 1, checkIn: '2030-05-01', checkOut: '2030-05-03', price: 50.1, roomType: 'DELUXE', capacity: 2 } as const
   const sale = { ...offer, id: 9, hotelName: 'H', name: 'S', rooms: 3, roomsLeft: 1, startsAt: '', endsAt: '' }
-  const trip = { id: 5, customerId: 1, hotelId: 1, roomId: 7, checkIn: '2030-05-01', checkOut: '2030-05-03', guests: 2, totalAmount: 100.2, status: 'CANCELLED', expiresAt: null } as const
+  const trip = { id: 5, customerId: 1, hotelId: 1, roomId: 7, checkIn: '2030-05-01', checkOut: '2030-05-03', guests: 2, totalAmount: 100.2, pointsUsed: 0, amountDue: 100.2, status: 'CANCELLED', expiresAt: null } as const
   const room = { id: 7, hotelId: 1, roomNumber: '101', roomType: 'DELUXE', capacity: 2, price: 80, features: null, status: 'AVAILABLE', version: 0 } as const
   expect(isFrom(sale, trip, room)).toBe(true)
   expect(isFrom(sale, trip, undefined)).toBe(false)

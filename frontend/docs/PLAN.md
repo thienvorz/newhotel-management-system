@@ -15,7 +15,8 @@ Viết lại `frontend/` bằng React, chia 5 PR (PR 4 tách thành 4a và 4b), 
 | 4b | Manager: giao diện lịch phòng và flash sale | Đã merge (#17) |
 | 6 | Hồ sơ người dùng: ảnh, tên, số điện thoại, đổi mật khẩu (sửa cả backend) | Đã merge (#18) |
 | 7 | Khách sạn: tải nhiều ảnh, ảnh bìa, số điện thoại, giờ nhận và trả phòng, nội quy, chống ghi đè, mở lại khách sạn (sửa cả backend) | Đã merge (#19) |
-| 8 | Đánh giá khách sạn: chấm sao, nhận xét, trả lời, admin ẩn, lọc và sắp xếp theo điểm (sửa cả backend) | Xong code, chờ merge (nhánh `feat/reviews`) |
+| 8 | Đánh giá khách sạn: chấm sao, nhận xét, trả lời, admin ẩn, lọc và sắp xếp theo điểm (sửa cả backend) | Đã merge (#20) |
+| 9 | Tích điểm: cộng điểm khi trả phòng, dùng điểm để giảm giá, hạng thành viên, admin điều chỉnh (sửa cả backend) | Xong code, chờ merge (nhánh `feat/loyalty-points`) |
 | 5 | Đo tổng thể và tối ưu | Chưa, để sau các tính năng |
 
 ## Quy tắc chung
@@ -84,6 +85,22 @@ Ghi lại, chưa làm:
 - Manager không bấm trả phòng thì khách không đánh giá được. Có thể tự trả phòng sau vài ngày.
 - Chưa có nút báo cáo vi phạm. Admin phải mở từng khách sạn mới thấy đánh giá mới.
 - Manager có thể dùng tài khoản khách đặt phòng ở khách sạn của mình rồi tự khen.
+
+## PR 9: tích điểm
+
+- Chủ dự án đã chốt: 100 điểm = $1; dùng điểm trả tối đa 50% một đơn; Member 5 điểm cho mỗi $1, Silver (từ $1.000) 6 điểm, Gold (từ $3.000) 8 điểm, tính theo tiền thật đã trả cho các kỳ ở trả phòng trong 12 tháng gần nhất; điểm không hết hạn; không cộng bù cho kỳ ở đã trả phòng trước khi có tính năng; admin điều chỉnh mỗi lần tối đa 100.000 điểm, không trừ quá số đang có, khách thấy lý do nhưng không thấy tên admin.
+- **`totalAmount` vẫn là giá đầy đủ**, `amountDue` là tiền thật phải trả. `expectedTotal` so với giá đầy đủ, nên code đặt phòng và `isFrom` không phải đổi.
+- Backend chỉ quy đổi điểm và tiền ở `Points.java`, frontend ở `src/lib/money.ts`. Tỷ lệ 50% và bảng hạng lấy từ API, không ghi cứng ở frontend.
+- Mọi lần huỷ đơn phải đi qua `ReservationService.cancelAndRelease`, nếu không khách mất điểm.
+- Thứ tự khoá: đơn, `room_inventory`, `points_accounts` (luôn cuối cùng).
+- Sổ điểm không xoá được, nên tài khoản, đơn và khách sạn đã có dòng trong sổ cũng không xoá được. `e2e/points.spec.ts` vì vậy tạo khách sạn riêng và để lại.
+
+Ghi lại, chưa làm:
+
+- Điểm không hết hạn nên số điểm khách đang giữ chỉ tăng. Muốn thêm hạn thì phải biết điểm nào tiêu trước.
+- Manager không bấm trả phòng thì khách không được cộng điểm (giống PR 8).
+- Manager có thể tự đặt phòng ở khách sạn mình bằng tài khoản khách để lấy điểm. Chưa có cách phát hiện.
+- Admin điều chỉnh được nhiều lần, mỗi lần tối đa 100.000 điểm; chưa có giới hạn theo ngày hay người duyệt thứ hai.
 
 ## PR 5: tối ưu và đo
 

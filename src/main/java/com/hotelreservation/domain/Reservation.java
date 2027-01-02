@@ -1,6 +1,7 @@
 package com.hotelreservation.domain;
 
 import com.hotelreservation.domain.enums.ReservationStatus;
+import com.hotelreservation.loyalty.Points;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -44,8 +45,13 @@ public class Reservation extends BaseEntity {
     @Column(nullable = false)
     private int guests;
 
+    /** The price of the stay, whatever it is paid with. */
     @Column(name = "total_amount", nullable = false)
     private BigDecimal totalAmount;
+
+    /** Loyalty points that pay for part of it. */
+    @Column(name = "points_used", nullable = false, updatable = false)
+    private long pointsUsed;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 32)
@@ -64,4 +70,9 @@ public class Reservation extends BaseEntity {
 
     @Version
     private Long version;
+
+    /** What the customer is charged, and gets back if a refund is due. */
+    public BigDecimal getAmountDue() {
+        return totalAmount.subtract(Points.toMoney(pointsUsed));
+    }
 }

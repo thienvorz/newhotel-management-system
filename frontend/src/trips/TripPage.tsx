@@ -7,14 +7,14 @@ import { saleOfQuery } from '../flash/queries.ts'
 import { hotelQuery, roomsQuery } from '../hotel/queries.ts'
 import { firstCheckIn, formatDay, nightsBetween } from '../lib/dates.ts'
 import { RESERVATION_STATUS, ROOM_TYPES } from '../lib/labels.ts'
-import { formatMoney, stayTotal } from '../lib/money.ts'
+import { formatMoney, pointsValue, stayTotal } from '../lib/money.ts'
 import { count } from '../lib/text.ts'
 import { useUser } from '../session/useUser.ts'
 import { Button, buttonClass, Notice } from '../ui/controls.tsx'
 import { CancelBooking } from './CancelBooking.tsx'
 import { hasLeft } from './review.ts'
 import { TripReview } from './TripReview.tsx'
-import { canCancel, tripQuery, wasNeverPaid, type Trip } from './queries.ts'
+import { canCancel, pointsReturned, tripQuery, wasNeverPaid, type Trip } from './queries.ts'
 
 const time = new Intl.DateTimeFormat('en-US', { timeStyle: 'short' })
 
@@ -51,7 +51,7 @@ function explain(trip: Trip): { title: string; text: string; color: string } {
   if (wasNeverPaid(trip)) {
     return {
       title: 'Payment not completed',
-      text: 'The payment was declined or not made in time, or the booking was cancelled before it was paid. The room is no longer held for you. If any money was taken, it will be refunded in full.',
+      text: `The payment was declined or not made in time, or the booking was cancelled before it was paid. The room is no longer held for you. If any money was taken, it will be refunded in full.${pointsReturned(trip)}`,
       color: orange,
     }
   }
@@ -67,7 +67,7 @@ function explain(trip: Trip): { title: string; text: string; color: string } {
     case 'CONFIRMED':
       return { title: 'Booking confirmed', text: 'Your payment went through and the room is yours.', color: green }
     case 'CANCELLED':
-      return { title: 'Booking cancelled', text: `${formatMoney(trip.totalAmount)} will be refunded in full.`, color: grey }
+      return { title: 'Booking cancelled', text: `${formatMoney(trip.amountDue)} will be refunded in full.${pointsReturned(trip)}`, color: grey }
     default:
       return { title: RESERVATION_STATUS[trip.status], text: '', color: grey }
   }
@@ -111,7 +111,13 @@ function TripDetails({ trip, email, offline }: { trip: Trip; email: string; offl
           <Fact label="Check-out">{`${formatDay(trip.checkOut)} (${count(nights, 'night')})`}</Fact>
           <Fact label="Guests">{trip.guests}</Fact>
           {room.data && <Fact label="Room">{`${ROOM_TYPES[room.data.roomType]} · Room ${room.data.roomNumber}`}</Fact>}
-          <Fact label="Total">{formatMoney(trip.totalAmount)}</Fact>
+          <Fact label={trip.pointsUsed > 0 ? 'Price' : 'Total'}>{formatMoney(trip.totalAmount)}</Fact>
+          {trip.pointsUsed > 0 && (
+            <>
+              <Fact label="Points used">{`${trip.pointsUsed.toLocaleString('en-US')} (−${formatMoney(pointsValue(trip.pointsUsed))})`}</Fact>
+              {!wasNeverPaid(trip) && <Fact label={trip.status === 'PAYMENT_PENDING' ? 'Left to pay' : 'You paid'}>{formatMoney(trip.amountDue)}</Fact>}
+            </>
+          )}
           <Fact label="Booking number">#{trip.id}</Fact>
         </dl>
         <div className="mt-6 flex flex-wrap gap-3">
