@@ -1,15 +1,17 @@
 import { Children, useEffect, useRef, type ReactNode } from 'react'
 import { describe } from '../api/failure.ts'
-import { Button } from '../ui/controls.tsx'
+import { Button } from './controls.tsx'
 
 interface Props {
   query: { hasNextPage: boolean; isFetchingNextPage: boolean; isFetchNextPageError: boolean; error: Error | null; fetchNextPage: () => unknown }
+  /** What the list is of, as in "Show more reviews". */
+  what: string
   children: ReactNode
   className?: string
 }
 
 /** A list with a button for the next part. The focus goes to the first new entry, as the button moves away or disappears. */
-export function ShowMore({ query, children, className }: Props) {
+export function ShowMore({ query, what, children, className }: Props) {
   const list = useRef<HTMLUListElement>(null)
   const focusFrom = useRef<number | null>(null)
   const entries = Children.toArray(children)
@@ -41,7 +43,7 @@ export function ShowMore({ query, children, className }: Props) {
             void query.fetchNextPage()
           }}
         >
-          {query.isFetchingNextPage ? 'Loading…' : 'Show more reviews'}
+          {query.isFetchingNextPage ? 'Loading…' : `Show more ${what}`}
         </Button>
       )}
     </>

@@ -47,3 +47,7 @@ export const formatDay = (day: Day): string => format.format(toNumber(day) * DAY
 const timeFormat = new Intl.DateTimeFormat('en-US', { timeStyle: 'short', timeZone: 'UTC' })
 /** "14:00" becomes "2:00 PM". A time on the hotel's clock, so it is not converted. */
 export const formatTime = (time: string): string => timeFormat.format(new Date(`1970-01-01T${time}Z`)).replace(/\s/g, ' ')
+
+const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' })
+/** The day of a moment, on the clock of this device. */
+export const formatDate = (moment: string): string => dateFormat.format(Date.parse(moment))

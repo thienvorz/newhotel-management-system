@@ -1,11 +1,12 @@
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { describe } from '../api/failure.ts'
 import { Button } from '../ui/controls.tsx'
+import { ShowMore } from '../ui/ShowMore.tsx'
 import { GivenStars } from './GuestRating.tsx'
-import { formatDate, ratingQuery, reviewsQuery, type Review } from './queries.ts'
+import { formatDate } from '../lib/dates.ts'
+import { ratingQuery, reviewsQuery, type Review } from './queries.ts'
 import { RatingBars } from './RatingBars.tsx'
 import { ReviewBody } from './ReviewBody.tsx'
-import { ShowMore } from './ShowMore.tsx'
 
 /** Everything guests have written about a hotel, for anyone to read. */
 export function HotelReviews({ hotelId }: { hotelId: number }) {
@@ -34,7 +35,7 @@ export function HotelReviews({ hotelId }: { hotelId: number }) {
       ) : (
         <div className="mt-3 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200">
           {rating.data && <RatingBars rating={rating.data} />}
-          <ShowMore query={list} className="mt-5 divide-y divide-slate-200 border-t border-slate-200">
+          <ShowMore query={list} what="reviews" className="mt-5 divide-y divide-slate-200 border-t border-slate-200">
             {reviews.map((review) => (
               <ReviewItem key={review.id} review={review} />
             ))}

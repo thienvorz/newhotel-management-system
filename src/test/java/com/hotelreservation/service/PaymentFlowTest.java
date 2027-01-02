@@ -369,16 +369,16 @@ class PaymentFlowTest extends AbstractIntegrationTest {
 
     private ReservationRequest newRequest() {
         LocalDate checkIn = LocalDate.now().plusDays(NEXT_DAY.getAndAdd(2));
-        return new ReservationRequest(ROOM_ID, checkIn, checkIn.plusDays(2), 2, PaymentGateway.STRIPE, null);
+        return new ReservationRequest(ROOM_ID, checkIn, checkIn.plusDays(2), 2, PaymentGateway.STRIPE, null, 0);
     }
 
     private ReservationRequest sameDates(ReservationResponse r) {
-        return new ReservationRequest(r.roomId(), r.checkIn(), r.checkOut(), 2, PaymentGateway.STRIPE, null);
+        return new ReservationRequest(r.roomId(), r.checkIn(), r.checkOut(), 2, PaymentGateway.STRIPE, null, 0);
     }
 
     private PaymentWebhook webhook(ReservationResponse r, Outcome outcome) {
         return new PaymentWebhook("evt-" + UUID.randomUUID(), r.id(), outcome,
-                outcome == Outcome.SUCCEEDED ? "tx-" + r.id() : null, r.totalAmount());
+                outcome == Outcome.SUCCEEDED ? "tx-" + r.id() : null, r.amountDue());
     }
 
     private void deliver(PaymentWebhook webhook, int expectedStatus) throws Exception {

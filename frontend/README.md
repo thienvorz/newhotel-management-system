@@ -57,11 +57,12 @@ src/
 ├── search/     # tìm phòng
 ├── hotel/      # chi tiết khách sạn
 ├── reviews/    # đánh giá: điểm, danh sách, chọn sao
-├── booking/    # xác nhận và gửi đơn, chống đơn trùng
+├── booking/    # xác nhận và gửi đơn, dùng điểm, chống đơn trùng
+├── points/     # điểm của tôi: số dư, hạng, lịch sử
 ├── flash/      # flash sale: hàng đợi, tới lượt, mua
 ├── trips/      # đơn của tôi, chờ thanh toán, huỷ, viết đánh giá
 ├── manage/     # manager: khách sạn, phòng, đơn, check-in, check-out, lịch phòng, flash sale, trả lời đánh giá
-├── admin/      # số liệu cho admin
+├── admin/      # số liệu, tra cứu và điều chỉnh điểm của khách
 ├── lib/        # ngày, tiền, nhãn, khoá giữa các tab
 └── ui/         # thành phần dùng chung
 ```

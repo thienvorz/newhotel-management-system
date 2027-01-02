@@ -5,7 +5,7 @@ import { describe } from '../api/failure.ts'
 import { useTimed } from '../flash/clock.ts'
 import { addDays, dayOf, formatDay, serverToday, type Day } from '../lib/dates.ts'
 import { RESERVATION_STATUS } from '../lib/labels.ts'
-import { formatMoney } from '../lib/money.ts'
+import { formatMoney, pointsValue } from '../lib/money.ts'
 import { count } from '../lib/text.ts'
 import { Button, buttonClass, Field, Notice } from '../ui/controls.tsx'
 import { Message, type Said } from '../ui/Message.tsx'
@@ -193,7 +193,8 @@ function BookingRow({ booking, today, todayHere, busy, onCheckIn, onCheckOut }: 
           Room {booking.roomNumber} · {formatDay(booking.checkIn)} – {formatDay(booking.checkOut)}
         </p>
         <p className="text-sm text-slate-700">
-          {count(booking.guests, 'guest')} · {formatMoney(booking.totalAmount)} · #{booking.id}
+          {count(booking.guests, 'guest')} · {formatMoney(booking.totalAmount)}
+          {booking.pointsUsed > 0 && ` (${formatMoney(pointsValue(booking.pointsUsed))} of it in points)`} · #{booking.id}
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-3">

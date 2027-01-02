@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { canCancel, wasNeverPaid, type Trip } from './queries.ts'
 
 const trip = (patch: Partial<Trip>): Trip => ({
-  id: 1, customerId: 1, hotelId: 1, roomId: 1, checkIn: '2030-05-02', checkOut: '2030-05-04', guests: 1, totalAmount: 100, status: 'CONFIRMED', expiresAt: null, ...patch,
+  id: 1, customerId: 1, hotelId: 1, roomId: 1, checkIn: '2030-05-02', checkOut: '2030-05-04', guests: 1, totalAmount: 100, pointsUsed: 0, amountDue: 100, status: 'CONFIRMED', expiresAt: null, ...patch,
 })
 
 it('lets a paid booking be cancelled until the day before check-in, in UTC', () => {

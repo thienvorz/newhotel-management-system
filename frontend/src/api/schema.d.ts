@@ -44,6 +44,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Find a customer's points by email address */
+        get: {
+            parameters: {
+                query: {
+                    email: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["CustomerPointsResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/points/{customerId}/adjustments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give a customer points, or take some away
+         * @description Send the same Idempotency-Key when retrying. 409 if the customer has fewer points than are to be taken away.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    customerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PointsAdjustmentRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["PointsResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/points/{customerId}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A customer's points history, with who made each adjustment */
+        get: {
+            parameters: {
+                query?: {
+                    before?: number;
+                    size?: number;
+                };
+                header?: never;
+                path: {
+                    customerId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["CursorPagePointsEntryForAdmin"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reviews/{id}/hidden": {
         parameters: {
             query?: never;
@@ -2120,6 +2273,102 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your points, your tier and what the next one takes */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["PointsResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/points/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How your points came and went, newest first
+         * @description For more, send "next" as "before".
+         */
+        get: {
+            parameters: {
+                query?: {
+                    before?: number;
+                    size?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["CursorPagePointsEntryResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments/webhook": {
         parameters: {
             query?: never;
@@ -2562,10 +2811,27 @@ export interface components {
             /** Format: int64 */
             next: number | null;
         };
+        CursorPagePointsEntryForAdmin: {
+            content: components["schemas"]["PointsEntryForAdmin"][];
+            /** Format: int64 */
+            next: number | null;
+        };
+        CursorPagePointsEntryResponse: {
+            content: components["schemas"]["PointsEntryResponse"][];
+            /** Format: int64 */
+            next: number | null;
+        };
         CursorPageReviewResponse: {
             content: components["schemas"]["ReviewResponse"][];
             /** Format: int64 */
             next: number | null;
+        };
+        CustomerPointsResponse: {
+            /** Format: int64 */
+            customerId: number;
+            email: string;
+            fullName: string;
+            points: components["schemas"]["PointsResponse"];
         };
         DashboardResponse: {
             /** Format: int64 */
@@ -2673,6 +2939,8 @@ export interface components {
             guests: number;
             /** Format: int64 */
             id: number;
+            /** Format: int64 */
+            pointsUsed: number;
             /** Format: int64 */
             roomId: number;
             roomNumber: string;
@@ -2857,6 +3125,52 @@ export interface components {
             width: number;
             widths: number[];
         };
+        PointsAdjustmentRequest: {
+            /** Format: int64 */
+            points: number;
+            reason: string;
+        };
+        PointsEntryForAdmin: {
+            adjustedBy: string | null;
+            adjustedByEmail: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            points: number;
+            reason: string | null;
+            /** Format: int64 */
+            reservationId: number | null;
+            /** @enum {string} */
+            type: "EARNED" | "SPENT" | "RETURNED" | "ADJUSTED";
+        };
+        PointsEntryResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int64 */
+            points: number;
+            reason: string | null;
+            /** Format: int64 */
+            reservationId: number | null;
+            /** @enum {string} */
+            type: "EARNED" | "SPENT" | "RETURNED" | "ADJUSTED";
+        };
+        PointsResponse: {
+            /** Format: int64 */
+            balance: number;
+            /** Format: int32 */
+            maxPercent: number;
+            /** @enum {string|null} */
+            nextTier: "MEMBER" | "SILVER" | "GOLD" | null;
+            paidLately: number;
+            /** @enum {string} */
+            tier: "MEMBER" | "SILVER" | "GOLD";
+            tiers: components["schemas"]["TierRule"][];
+            toNextTier: number | null;
+        };
         QueueStatus: {
             /** Format: int64 */
             ahead?: number;
@@ -2900,9 +3214,12 @@ export interface components {
             /** Format: int32 */
             guests?: number;
             /** Format: int64 */
+            points?: number;
+            /** Format: int64 */
             roomId: number;
         };
         ReservationResponse: {
+            amountDue: number;
             /** Format: date */
             checkIn: string;
             /** Format: date */
@@ -2917,6 +3234,8 @@ export interface components {
             hotelId: number;
             /** Format: int64 */
             id: number;
+            /** Format: int64 */
+            pointsUsed: number;
             /** Format: int64 */
             roomId: number;
             /** @enum {string} */
@@ -2976,6 +3295,13 @@ export interface components {
         RoomStatusRequest: {
             /** @enum {string} */
             status: "AVAILABLE" | "MAINTENANCE" | "OUT_OF_SERVICE";
+        };
+        TierRule: {
+            paidFrom: number;
+            /** Format: int32 */
+            pointsPerDollar: number;
+            /** @enum {string} */
+            tier: "MEMBER" | "SILVER" | "GOLD";
         };
         TopHotel: {
             /** Format: int64 */

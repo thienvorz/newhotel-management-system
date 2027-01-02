@@ -49,7 +49,10 @@ export function Component() {
               </div>
               <div className="flex items-center gap-4">
                 <StatusBadge trip={trip} />
-                <p className="text-lg font-bold text-navy-900">{formatMoney(trip.totalAmount)}</p>
+                <p className="text-right text-lg font-bold text-navy-900">
+                  {formatMoney(trip.amountDue)}
+                  {trip.pointsUsed > 0 && <span className="block text-sm font-normal text-slate-700">+ {count(trip.pointsUsed, 'point')}</span>}
+                </p>
               </div>
             </li>
           ))}

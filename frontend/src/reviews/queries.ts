@@ -30,6 +30,3 @@ export const refreshReviews = (queryClient: QueryClient, hotelId: number) =>
   Promise.all(
     [['hotels', hotelId, 'rating'], ['hotels', hotelId, 'reviews'], ['hotels', 'search']].map((queryKey) => queryClient.invalidateQueries({ queryKey })),
   )
-
-const date = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium' })
-export const formatDate = (moment: string) => date.format(Date.parse(moment))

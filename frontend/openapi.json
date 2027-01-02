@@ -172,6 +172,50 @@
         ],
         "type": "object"
       },
+      "CursorPagePointsEntryForAdmin": {
+        "properties": {
+          "content": {
+            "items": {
+              "$ref": "#/components/schemas/PointsEntryForAdmin"
+            },
+            "type": "array"
+          },
+          "next": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "content",
+          "next"
+        ],
+        "type": "object"
+      },
+      "CursorPagePointsEntryResponse": {
+        "properties": {
+          "content": {
+            "items": {
+              "$ref": "#/components/schemas/PointsEntryResponse"
+            },
+            "type": "array"
+          },
+          "next": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "content",
+          "next"
+        ],
+        "type": "object"
+      },
       "CursorPageReviewResponse": {
         "properties": {
           "content": {
@@ -191,6 +235,30 @@
         "required": [
           "content",
           "next"
+        ],
+        "type": "object"
+      },
+      "CustomerPointsResponse": {
+        "properties": {
+          "customerId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "email": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "points": {
+            "$ref": "#/components/schemas/PointsResponse"
+          }
+        },
+        "required": [
+          "customerId",
+          "email",
+          "fullName",
+          "points"
         ],
         "type": "object"
       },
@@ -561,6 +629,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "pointsUsed": {
+            "format": "int64",
+            "type": "integer"
+          },
           "roomId": {
             "format": "int64",
             "type": "integer"
@@ -592,6 +664,7 @@
           "guestName",
           "guests",
           "id",
+          "pointsUsed",
           "roomId",
           "roomNumber",
           "status",
@@ -1257,6 +1330,190 @@
         ],
         "type": "object"
       },
+      "PointsAdjustmentRequest": {
+        "properties": {
+          "points": {
+            "format": "int64",
+            "maximum": 100000,
+            "minimum": -100000,
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "points",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "PointsEntryForAdmin": {
+        "properties": {
+          "adjustedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "adjustedByEmail": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "points": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reservationId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "type": {
+            "enum": [
+              "EARNED",
+              "SPENT",
+              "RETURNED",
+              "ADJUSTED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "adjustedBy",
+          "adjustedByEmail",
+          "createdAt",
+          "id",
+          "points",
+          "reason",
+          "reservationId",
+          "type"
+        ],
+        "type": "object"
+      },
+      "PointsEntryResponse": {
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "points": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reservationId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "type": {
+            "enum": [
+              "EARNED",
+              "SPENT",
+              "RETURNED",
+              "ADJUSTED"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "createdAt",
+          "id",
+          "points",
+          "reason",
+          "reservationId",
+          "type"
+        ],
+        "type": "object"
+      },
+      "PointsResponse": {
+        "properties": {
+          "balance": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxPercent": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "nextTier": {
+            "enum": [
+              "MEMBER",
+              "SILVER",
+              "GOLD"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paidLately": {
+            "type": "number"
+          },
+          "tier": {
+            "enum": [
+              "MEMBER",
+              "SILVER",
+              "GOLD"
+            ],
+            "type": "string"
+          },
+          "tiers": {
+            "items": {
+              "$ref": "#/components/schemas/TierRule"
+            },
+            "type": "array"
+          },
+          "toNextTier": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "balance",
+          "maxPercent",
+          "nextTier",
+          "paidLately",
+          "tier",
+          "tiers",
+          "toNextTier"
+        ],
+        "type": "object"
+      },
       "QueueStatus": {
         "properties": {
           "ahead": {
@@ -1390,6 +1647,11 @@
             "minimum": 1,
             "type": "integer"
           },
+          "points": {
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "roomId": {
             "format": "int64",
             "type": "integer"
@@ -1405,6 +1667,9 @@
       },
       "ReservationResponse": {
         "properties": {
+          "amountDue": {
+            "type": "number"
+          },
           "checkIn": {
             "format": "date",
             "type": "string"
@@ -1436,6 +1701,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "pointsUsed": {
+            "format": "int64",
+            "type": "integer"
+          },
           "roomId": {
             "format": "int64",
             "type": "integer"
@@ -1458,6 +1727,7 @@
           }
         },
         "required": [
+          "amountDue",
           "checkIn",
           "checkOut",
           "customerId",
@@ -1465,6 +1735,7 @@
           "guests",
           "hotelId",
           "id",
+          "pointsUsed",
           "roomId",
           "status",
           "totalAmount"
@@ -1668,6 +1939,31 @@
         ],
         "type": "object"
       },
+      "TierRule": {
+        "properties": {
+          "paidFrom": {
+            "type": "number"
+          },
+          "pointsPerDollar": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "tier": {
+            "enum": [
+              "MEMBER",
+              "SILVER",
+              "GOLD"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "paidFrom",
+          "pointsPerDollar",
+          "tier"
+        ],
+        "type": "object"
+      },
       "TopHotel": {
         "properties": {
           "bookings": {
@@ -1748,6 +2044,170 @@
         },
         "tags": [
           "Admin Dashboard"
+        ]
+      }
+    },
+    "/api/v1/admin/points": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "email",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPointsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Find a customer's points by email address",
+        "tags": [
+          "Loyalty points"
+        ]
+      }
+    },
+    "/api/v1/admin/points/{customerId}/adjustments": {
+      "post": {
+        "description": "Send the same Idempotency-Key when retrying. 409 if the customer has fewer points than are to be taken away.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customerId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 0,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PointsAdjustmentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Give a customer points, or take some away",
+        "tags": [
+          "Loyalty points"
+        ]
+      }
+    },
+    "/api/v1/admin/points/{customerId}/history": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "customerId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPagePointsEntryForAdmin"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "A customer's points history, with who made each adjustment",
+        "tags": [
+          "Loyalty points"
         ]
       }
     },
@@ -3897,6 +4357,90 @@
         ]
       }
     },
+    "/api/v1/me/points": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PointsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Your points, your tier and what the next one takes",
+        "tags": [
+          "Loyalty points"
+        ]
+      }
+    },
+    "/api/v1/me/points/history": {
+      "get": {
+        "description": "For more, send \"next\" as \"before\".",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPagePointsEntryResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "How your points came and went, newest first",
+        "tags": [
+          "Loyalty points"
+        ]
+      }
+    },
     "/api/v1/payments/webhook": {
       "post": {
         "parameters": [
@@ -4292,6 +4836,10 @@
     }
   ],
   "tags": [
+    {
+      "description": "1 point is worth 1 cent",
+      "name": "Loyalty points"
+    },
     {
       "description": "For the hotel's manager and admins. Everyone sees them as part of the hotel.",
       "name": "Hotel photos"

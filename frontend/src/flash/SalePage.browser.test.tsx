@@ -36,7 +36,7 @@ let email: string
 let serial = 0
 
 const trip = (id: number, state: Schemas['ReservationResponse']['status']): Schemas['ReservationResponse'] => ({
-  id, customerId: 1, hotelId: 1, roomId: 7, checkIn: sale.checkIn, checkOut: sale.checkOut, guests: 1, totalAmount: 100, status: state, expiresAt: null,
+  id, customerId: 1, hotelId: 1, roomId: 7, checkIn: sale.checkIn, checkOut: sale.checkOut, guests: 1, totalAmount: 100, pointsUsed: 0, amountDue: 100, status: state, expiresAt: null,
 })
 
 beforeEach(async () => {

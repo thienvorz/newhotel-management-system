@@ -1,5 +1,6 @@
 import type { components } from '../api/schema'
 import type { Day } from '../lib/dates.ts'
+import { newKey } from '../lib/key.ts'
 import { objectStore } from '../lib/storage.ts'
 
 export type Gateway = components['schemas']['ReservationRequest']['gateway']
@@ -12,7 +13,10 @@ export interface Order {
   checkOut: Day
   guests: number
   gateway: Gateway
+  /** The price of the stay, before points. */
   expectedTotal: number
+  /** Missing in orders that were saved before there were points. */
+  points?: number
 }
 
 /** An order that was sent, or was about to be, and whose outcome is not known yet. */
@@ -21,9 +25,6 @@ export interface Intent extends Order {
   key: string
   createdAt: number
 }
-
-/** Not crypto.randomUUID(), which is missing when the site is opened over plain HTTP. */
-const newKey = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
 /** One per account: a second order must wait until it is clear what became of the first. */
 const run = objectStore('hotel-bookings', 'intents')
@@ -60,4 +61,4 @@ export const deleteIntent = (email: string, key: string) =>
   })
 
 export const sameOrder = (a: Order, b: Order) =>
-  a.roomId === b.roomId && a.checkIn === b.checkIn && a.checkOut === b.checkOut && a.guests === b.guests && a.gateway === b.gateway && a.expectedTotal === b.expectedTotal
+  a.roomId === b.roomId && a.checkIn === b.checkIn && a.checkOut === b.checkOut && a.guests === b.guests && a.gateway === b.gateway && a.expectedTotal === b.expectedTotal && (a.points ?? 0) === (b.points ?? 0)

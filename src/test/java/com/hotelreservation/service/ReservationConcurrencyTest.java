@@ -53,7 +53,7 @@ class ReservationConcurrencyTest extends AbstractIntegrationTest {
     void exactlyOneBookingSucceedsUnderContention() throws Exception {
         LocalDate checkIn = LocalDate.now().plusDays(10);
         LocalDate checkOut = checkIn.plusDays(2);
-        ReservationRequest request = new ReservationRequest(ROOM_ID, checkIn, checkOut, 2, PaymentGateway.STRIPE, null);
+        ReservationRequest request = new ReservationRequest(ROOM_ID, checkIn, checkOut, 2, PaymentGateway.STRIPE, null, 0);
 
         List<ReservationResponse> winners = new ArrayList<>();
         List<Throwable> rejections = new ArrayList<>();

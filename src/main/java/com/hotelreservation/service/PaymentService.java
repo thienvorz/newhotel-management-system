@@ -33,7 +33,7 @@ public class PaymentService {
         paymentRepository.save(Payment.builder()
                 .reservationId(reservation.getId())
                 .gateway(gateway)
-                .amount(reservation.getTotalAmount())
+                .amount(reservation.getAmountDue())
                 .status(PaymentStatus.INITIATED)
                 .nextCheckAt(Instant.now().plus(reconcileAfter))
                 .build());

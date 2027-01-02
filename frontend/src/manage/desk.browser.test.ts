@@ -9,7 +9,7 @@ const DESK = '*/api/v1/manager/hotels/7/reservations'
 const today = serverToday()
 const booking: Booking = {
   id: 150, roomId: 1, roomNumber: '101', guestName: 'An', guestEmail: 'an@example.com',
-  checkIn: today, checkOut: addDays(today, 2), guests: 2, totalAmount: 200, status: 'CONFIRMED',
+  checkIn: today, checkOut: addDays(today, 2), guests: 2, totalAmount: 200, pointsUsed: 0, status: 'CONFIRMED',
 }
 const conflict = () => HttpResponse.json({ message: 'whatever' }, { status: 409 })
 

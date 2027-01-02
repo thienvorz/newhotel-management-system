@@ -85,7 +85,7 @@ class BookingValidationTest extends AbstractIntegrationTest {
     /** A client that lost the first response must still learn it has the room. */
     @Test
     void retryReturnsTheEarlierBookingEvenIfTheRoomWentOutOfUse() {
-        ReservationRequest request = new ReservationRequest(roomId, FRIDAY, FRIDAY.plusDays(1), 2, PaymentGateway.STRIPE, null);
+        ReservationRequest request = new ReservationRequest(roomId, FRIDAY, FRIDAY.plusDays(1), 2, PaymentGateway.STRIPE, null, 0);
         String key = UUID.randomUUID().toString();
         Long first = reservationService.book(request, 3L, key).id();
         jdbc.update("UPDATE rooms SET status = 'MAINTENANCE' WHERE id = ?", roomId);

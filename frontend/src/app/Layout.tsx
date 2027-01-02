@@ -67,7 +67,7 @@ export function Layout() {
             {user ? (
               <>
                 {LINKS[user.role].map(({ to, label }) => (
-                  <NavLink key={to} to={to} className={linkClass}>
+                  <NavLink key={to} to={to} end={to === '/admin'} className={linkClass}>
                     {label}
                   </NavLink>
                 ))}

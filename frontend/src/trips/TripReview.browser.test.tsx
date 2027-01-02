@@ -7,7 +7,7 @@ import { server } from '../test/server.ts'
 import type { MyReview } from './review.ts'
 import { TripReview } from './TripReview.tsx'
 
-const trip = { id: 5, customerId: 1, hotelId: 1, roomId: 7, checkIn: '2027-01-01', checkOut: '2027-01-02', guests: 2, totalAmount: 300, status: 'CHECKED_OUT', expiresAt: null } as const
+const trip = { id: 5, customerId: 1, hotelId: 1, roomId: 7, checkIn: '2027-01-01', checkOut: '2027-01-02', guests: 2, totalAmount: 300, pointsUsed: 0, amountDue: 300, status: 'CHECKED_OUT', expiresAt: null } as const
 const URL = '/api/v1/reservations/5/review'
 const written = { rating: 4, comment: 'Quiet', createdAt: '2027-01-02T10:00:00Z', editedAt: null, reply: null, repliedAt: null, hiddenReason: null, version: 0 }
 

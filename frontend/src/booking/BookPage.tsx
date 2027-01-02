@@ -5,8 +5,9 @@ import { ApiFailure, describe } from '../api/failure.ts'
 import { hotelQuery, roomsQuery } from '../hotel/queries.ts'
 import { formatDay, nightsBetween } from '../lib/dates.ts'
 import { ROOM_TYPES } from '../lib/labels.ts'
-import { formatMoney, stayTotal } from '../lib/money.ts'
+import { afterPoints, formatMoney, maxPoints, pointsValue, stayTotal } from '../lib/money.ts'
 import { count } from '../lib/text.ts'
+import { pointsQuery } from '../points/queries.ts'
 import { parseCriteria, toParams } from '../search/criteria.ts'
 import { useUser } from '../session/useUser.ts'
 import { Button, buttonClass, Notice } from '../ui/controls.tsx'
@@ -14,6 +15,8 @@ import type { Stay } from '../ui/StayPicker.tsx'
 import type { Gateway, Intent } from './intents.ts'
 import { SendingPanel, UnsurePanel } from './OrderPanels.tsx'
 import { PaymentFields } from './PaymentFields.tsx'
+import { PointsField } from './PointsField.tsx'
+import { parsePoints } from './points.ts'
 import { useOrder } from './useOrder.ts'
 
 export function Component() {
@@ -53,6 +56,8 @@ function BookPage({ email, hotelId, roomId, stay, wantedGuests }: Props) {
 
   const [chosenGuests, setGuests] = useState(wantedGuests ?? 1)
   const [gateway, setGateway] = useState<Gateway>('STRIPE')
+  const loyalty = useQuery(pointsQuery(email))
+  const [typedPoints, setTypedPoints] = useState('')
   // The price the customer has seen. The list is loaded again now and then, and may bring another.
   const [seenPrice, setSeenPrice] = useState<number>()
   if (room && seenPrice === undefined) setSeenPrice(room.price)
@@ -109,11 +114,15 @@ function BookPage({ email, hotelId, roomId, stay, wantedGuests }: Props) {
   const guests = Math.min(chosenGuests, room.capacity)
   const repriced = seenPrice !== undefined && seenPrice !== room.price
   const sending = state.step === 'sending'
+  const most = loyalty.data ? maxPoints(total, loyalty.data.balance, loyalty.data.maxPercent) : 0
+  const points = parsePoints(typedPoints, most)
+  const due = afterPoints(total, points ?? 0)
 
   function onSubmit(event: FormEvent) {
     event.preventDefault()
+    if (points === null) return document.getElementById('points')?.focus()
     setSeenPrice(room?.price)
-    void start({ hotelId, roomId, ...(stay as Stay), guests, gateway, expectedTotal: total })
+    void start({ hotelId, roomId, ...(stay as Stay), guests, gateway, expectedTotal: total, points })
   }
 
   return (
@@ -128,17 +137,19 @@ function BookPage({ email, hotelId, roomId, stay, wantedGuests }: Props) {
           <Row label="Check-in">{formatDay(stay.checkIn)}</Row>
           <Row label="Check-out">{formatDay(stay.checkOut)}</Row>
           <Row label={`${formatMoney(room.price)} × ${count(nights, 'night')}`}>{formatMoney(total)}</Row>
+          {points !== null && points > 0 && <Row label={count(points, 'point')}>−{formatMoney(pointsValue(points))}</Row>}
         </dl>
         <p className="mt-4 flex items-baseline justify-between border-t border-slate-200 pt-4">
-          <span className="font-semibold">Total</span>
-          <span className="text-2xl font-bold text-navy-900">{formatMoney(total)}</span>
+          <span className="font-semibold">{points ? 'Left to pay' : 'Total'}</span>
+          <span className="text-2xl font-bold text-navy-900">{formatMoney(due)}</span>
         </p>
       </section>
 
       <div className="space-y-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200 sm:p-6">
         <PaymentFields capacity={room.capacity} guests={guests} gateway={gateway} disabled={sending} onGuests={setGuests} onGateway={setGateway} />
+        <PointsField query={loyalty} most={most} value={typedPoints} wrong={points === null} disabled={sending} onChange={setTypedPoints} />
 
-        <p className="text-sm text-slate-600">Free cancellation until the day before check-in, with a full refund.</p>
+        <p className="text-sm text-slate-600">Free cancellation until the day before check-in, with a full refund. Points you used come back too.</p>
 
         <div role="alert" className="rounded-xl bg-orange-50 p-4 text-sm text-slate-800 ring-1 ring-orange-300 empty:hidden">
           {state.step === 'ready' && state.failed ? (
@@ -151,13 +162,15 @@ function BookPage({ email, hotelId, roomId, stay, wantedGuests }: Props) {
                 See other rooms
               </Link>
             </>
+          ) : refusal === 'points' ? (
+            'Your booking was not made and you were not charged: you have fewer points than you wanted to use. They may have been used in another tab. Please check the number and try again.'
           ) : refusal ? (
             'Someone else may be booking this room right now. You were not charged. Please try again in a minute.'
           ) : null}
         </div>
 
         <Button type="submit" className="w-full sm:w-auto" disabled={sending}>
-          {sending ? 'Booking…' : repriced ? `Accept and pay ${formatMoney(total)}` : `Confirm and pay ${formatMoney(total)}`}
+          {sending ? 'Booking…' : repriced ? `Accept and pay ${formatMoney(due)}` : `Confirm and pay ${formatMoney(due)}`}
         </Button>
       </div>
     </form>

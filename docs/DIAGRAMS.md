@@ -18,6 +18,9 @@ erDiagram
     USERS ||--o{ REVIEWS : writes
     HOTELS ||--o{ REVIEWS : "is reviewed in"
     HOTELS ||--o| HOTEL_RATINGS : "summed up in"
+    USERS ||--o| POINTS_ACCOUNTS : "has a balance in"
+    USERS ||--o{ POINTS_LEDGER : "earns and spends in"
+    RESERVATIONS |o--o{ POINTS_LEDGER : "at most one of each type"
     HOTELS ||--o{ FLASH_SALES : runs
     IMAGES |o--o| USERS : "photo of"
     FLASH_SALES |o--o{ ROOM_INVENTORY : holds
@@ -99,7 +102,8 @@ erDiagram
         date check_in
         date check_out
         int guests
-        numeric total_amount
+        numeric total_amount "price of the stay"
+        bigint points_used "1 point = 1 cent"
         string status
         timestamp expires_at
         bigint flash_sale_id FK
@@ -137,6 +141,65 @@ erDiagram
         string transaction_ref
         int attempts
     }
+    POINTS_LEDGER {
+        bigint id PK
+        bigint customer_id FK
+        string type "EARNED, SPENT, RETURNED, ADJUSTED"
+        bigint points "negative when spent or taken away"
+        bigint reservation_id FK "unique with type"
+        numeric amount_paid "only EARNED, decides the tier"
+        text reason "only ADJUSTED"
+        bigint adjusted_by FK "only ADJUSTED"
+        string idempotency_key "unique with adjusted_by"
+        timestamptz created_at
+    }
+    POINTS_ACCOUNTS {
+        bigint customer_id PK "also FK"
+        bigint balance "not negative, changed by a trigger only"
+    }
+```
+
+## Points of a booking
+
+Each box is one transaction. All of them lock in the same order, reservation, `room_inventory`, `points_accounts`, so no two can wait for each other.
+
+```mermaid
+sequenceDiagram
+    actor Customer
+    actor Desk as Front desk
+    participant API
+    participant DB as PostgreSQL
+
+    rect rgb(238, 243, 250)
+        Customer->>API: book, using 10,000 points
+        API->>DB: lock the nights, INSERT reservation and payment of the amount due
+        API->>DB: lock the customer's points_accounts row
+        Note over DB: another booking of this customer waits here and then sees the new balance
+        alt not enough points
+            API->>DB: ROLLBACK, the room is free again
+            API-->>Customer: 422
+        else
+            API->>DB: INSERT ledger SPENT -10,000, a trigger lowers the balance
+            API->>DB: COMMIT
+        end
+    end
+
+    alt payment fails, the deadline passes or the customer cancels, perhaps at the same time
+        rect rgb(250, 240, 236)
+            API->>DB: SELECT reservation FOR UPDATE
+            Note over DB: only the first finds it open, the others stop here
+            API->>DB: release the nights, CANCELLED, INSERT ledger RETURNED +10,000
+            API->>DB: COMMIT
+        end
+    else the guest stays
+        rect rgb(236, 247, 240)
+            Desk->>API: check out
+            API->>DB: SELECT reservation FOR UPDATE, must be CHECKED_IN
+            API->>DB: CHECKED_OUT, lock points_accounts, read the tier
+            API->>DB: INSERT ledger EARNED, on the money paid
+            API->>DB: COMMIT
+        end
+    end
 ```
 
 ## Changing a review
@@ -182,7 +245,7 @@ sequenceDiagram
     alt lock held elsewhere, or a night already booked
         API-->>Customer: 409 room unavailable
     else room free
-        API->>DB: lock inventory rows, INSERT reservation (PAYMENT_PENDING) + payment, COMMIT
+        API->>DB: lock inventory rows, INSERT reservation (PAYMENT_PENDING) + payment, take points, COMMIT
         API->>Redis: release lock
         API-->>Customer: 200 PAYMENT_PENDING
         API-)GW: request payment (no lock or DB connection held)
@@ -198,7 +261,7 @@ sequenceDiagram
         else paid, but already expired or cancelled
             Hook->>DB: payment REFUND_PENDING (a job sends the refund)
         else payment failed
-            Hook->>DB: release inventory, CANCELLED
+            Hook->>DB: release inventory, CANCELLED, return points
         end
         Hook-->>GW: 200
     end

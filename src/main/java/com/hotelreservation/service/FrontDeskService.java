@@ -9,6 +9,7 @@ import com.hotelreservation.dto.reservation.HotelReservationResponse;
 import com.hotelreservation.dto.reservation.ReservationResponse;
 import com.hotelreservation.exception.BusinessException;
 import com.hotelreservation.exception.ResourceNotFoundException;
+import com.hotelreservation.loyalty.LoyaltyService;
 import com.hotelreservation.mapper.ReservationMapper;
 import com.hotelreservation.mapper.RoomMapper;
 import com.hotelreservation.repository.HotelRepository;
@@ -42,6 +43,7 @@ public class FrontDeskService {
     private final RoomRepository roomRepository;
     private final RoomInventoryRepository inventoryRepository;
     private final ReservationService reservationService;
+    private final LoyaltyService loyaltyService;
     private final ReservationMapper reservationMapper;
     private final RoomMapper roomMapper;
     private final SecurityUtils securityUtils;
@@ -79,13 +81,14 @@ public class FrontDeskService {
         return reservationMapper.toResponse(reservation);
     }
 
-    /** A guest leaving early frees the nights left, starting tonight. There is no refund for them. */
+    /** A guest leaving early frees the nights left, starting tonight. There is no refund for them, so they earn points too. */
     @Transactional
     public ReservationResponse checkOut(Long hotelId, Long reservationId) {
         Reservation reservation = lock(hotelId, reservationId);
         requireStatus(reservation, ReservationStatus.CHECKED_IN, "checked out");
         reservationService.releaseNightsFrom(reservation, LocalDate.now());
         reservation.setStatus(ReservationStatus.CHECKED_OUT);
+        loyaltyService.earn(reservation);
         return reservationMapper.toResponse(reservation);
     }
 

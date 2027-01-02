@@ -1,4 +1,4 @@
-import { formatDate } from './queries.ts'
+import { formatDate } from '../lib/dates.ts'
 
 const text = 'max-w-prose wrap-break-word whitespace-pre-line'
 

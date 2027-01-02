@@ -1,17 +1,19 @@
 import { useQuery } from '@tanstack/react-query'
 import { hotelQuery } from '../hotel/queries.ts'
 import { formatDay } from '../lib/dates.ts'
-import { formatMoney } from '../lib/money.ts'
+import { afterPoints, formatMoney } from '../lib/money.ts'
 import { count } from '../lib/text.ts'
 import { Button, Notice } from '../ui/controls.tsx'
 import type { Intent } from './intents.ts'
 
 function OrderLine({ intent }: { intent: Intent }) {
   const hotel = useQuery(hotelQuery(intent.hotelId))
+  const { points = 0 } = intent
   return (
     <p className="mt-2 font-medium text-slate-800">
       {hotel.data && `${hotel.data.name}, `}
-      {formatDay(intent.checkIn)} – {formatDay(intent.checkOut)}, {count(intent.guests, 'guest')}, {formatMoney(intent.expectedTotal)}
+      {formatDay(intent.checkIn)} – {formatDay(intent.checkOut)}, {count(intent.guests, 'guest')}, {formatMoney(afterPoints(intent.expectedTotal, points))}
+      {points > 0 && ` and ${count(points, 'point')}`}
     </p>
   )
 }
