@@ -14,6 +14,10 @@ erDiagram
     ROOMS ||--o{ ROOM_INVENTORY : "has daily"
     ROOMS ||--o{ RESERVATIONS : "booked as"
     RESERVATIONS ||--|| PAYMENTS : "paid via"
+    RESERVATIONS ||--o| REVIEWS : "reviewed in"
+    USERS ||--o{ REVIEWS : writes
+    HOTELS ||--o{ REVIEWS : "is reviewed in"
+    HOTELS ||--o| HOTEL_RATINGS : "summed up in"
     HOTELS ||--o{ FLASH_SALES : runs
     IMAGES |o--o| USERS : "photo of"
     FLASH_SALES |o--o{ ROOM_INVENTORY : holds
@@ -101,6 +105,29 @@ erDiagram
         bigint flash_sale_id FK
         bigint version
     }
+    REVIEWS {
+        bigint id PK
+        bigint reservation_id FK "unique"
+        bigint hotel_id FK
+        bigint customer_id FK
+        int rating "1 to 5"
+        text comment
+        timestamp edited_at
+        text reply
+        timestamp replied_at
+        timestamp hidden_at
+        bigint hidden_by FK
+        text hidden_reason
+        timestamp deleted_at
+        bigint version
+    }
+    HOTEL_RATINGS {
+        bigint hotel_id PK "also FK"
+        int rated_1 "and so on to rated_5"
+        int reviews "generated"
+        numeric average "generated, as shown"
+        numeric score "generated, for sorting"
+    }
     PAYMENTS {
         bigint id PK
         bigint reservation_id FK
@@ -110,6 +137,33 @@ erDiagram
         string transaction_ref
         int attempts
     }
+```
+
+## Changing a review
+
+Everything that changes what a review adds to the hotel's rating takes the same two locks in the same order.
+
+```mermaid
+sequenceDiagram
+    actor User as Guest, manager or admin
+    participant API as Review API
+    participant DB as PostgreSQL
+
+    User->>API: new review, edit, reply, hide, show or delete
+    alt new review
+        API->>DB: INSERT review (unique per reservation)
+        Note over DB: a second one at the same time waits, then fails: 409
+    else any other change
+        API->>DB: SELECT review FOR UPDATE
+        API->>API: check version and rules, remember what it counted for before
+        API->>DB: UPDATE review
+    end
+    opt what it counts for has changed
+        API->>DB: UPDATE hotel_ratings SET rated_n = rated_n + 1 or - 1
+        Note over DB: locks the hotel's row here, average and score follow by themselves
+    end
+    API->>DB: COMMIT
+    API-->>User: 200 or 204
 ```
 
 ## Booking Sequence Diagram

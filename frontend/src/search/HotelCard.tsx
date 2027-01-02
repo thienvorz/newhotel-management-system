@@ -3,7 +3,8 @@ import type { components } from '../api/schema'
 import { AMENITIES } from '../lib/labels.ts'
 import { formatMoney } from '../lib/money.ts'
 import { count } from '../lib/text.ts'
-import { Stars } from '../ui/controls.tsx'
+import { GuestRating } from '../reviews/GuestRating.tsx'
+import { HotelClass } from '../ui/controls.tsx'
 import { HotelImage } from '../ui/HotelImage.tsx'
 
 export function HotelCard({ hotel, stay }: { hotel: components['schemas']['HotelSearchResult']; stay: string }) {
@@ -18,7 +19,10 @@ export function HotelCard({ hotel, stay }: { hotel: components['schemas']['Hotel
               {hotel.name}
             </Link>
           </h2>
-          <Stars rating={hotel.starRating} />
+          <HotelClass stars={hotel.starRating} />
+          <div className="mt-1">
+            <GuestRating average={hotel.guestRating} reviews={hotel.reviews} />
+          </div>
           <p className="mt-1 text-sm text-slate-600">{[hotel.address, hotel.city].filter(Boolean).join(', ')}</p>
           <ul aria-label="Amenities" className="mt-3 flex flex-wrap gap-1.5">
             {hotel.amenityIds.map((id) => AMENITIES.has(id) && (

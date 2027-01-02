@@ -47,12 +47,12 @@ export function Component() {
     setFiltersOpen(true)
     filters.current?.showModal()
   }
-  const clear = () => change({ minPrice: undefined, maxPrice: undefined, starRating: undefined, amenityIds: undefined, roomType: undefined })
+  const clear = () => change({ minPrice: undefined, maxPrice: undefined, starRating: undefined, minGuestRating: undefined, amenityIds: undefined, roomType: undefined })
 
   const pageLink = (page: number) => `?${toParams({ ...criteria, page })}`
   const { city, checkIn, checkOut, guests } = criteria
   const stay = toParams({ checkIn, checkOut, guests, sort: 'starRating,desc', page: 0 }).toString()
-  const active = [criteria.minPrice, criteria.maxPrice, criteria.starRating, criteria.roomType].filter((x) => x !== undefined).length + (criteria.amenityIds?.length ?? 0)
+  const active = [criteria.minPrice, criteria.maxPrice, criteria.starRating, criteria.minGuestRating, criteria.roomType].filter((x) => x !== undefined).length + (criteria.amenityIds?.length ?? 0)
 
   return (
     <>
@@ -83,6 +83,10 @@ export function Component() {
               </select>
             </div>
           </div>
+
+          {criteria.sort === 'guestRating,desc' && (
+            <p className="mb-4 text-sm text-slate-600">A high rating from only a few guests counts for less. Hotels without reviews are in between.</p>
+          )}
 
           {error && !data ? (
             <Notice title="We couldn't load the results" action={<Button onClick={() => void results.refetch()}>Try again</Button>}>
@@ -127,10 +131,11 @@ export function Component() {
         ref={filters}
         aria-label="Filters"
         onClose={() => setFiltersOpen(false)}
-        className="m-auto max-h-[90dvh] w-[calc(100vw-2rem)] max-w-md overflow-y-auto rounded-2xl bg-white p-5 shadow-xl"
+        className="m-auto max-h-[90dvh] w-[calc(100vw-2rem)] max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-xl open:flex"
       >
-        {filtersOpen && <Filters criteria={criteria} onChange={change} idPrefix="dialog" />}
-        <div className="sticky bottom-0 mt-6 flex justify-between gap-3 bg-white pt-3">
+        {/* Only the filters scroll, so that the buttons never cover one. */}
+        <div className="overflow-y-auto p-5">{filtersOpen && <Filters criteria={criteria} onChange={change} idPrefix="dialog" />}</div>
+        <div className="flex justify-between gap-3 border-t border-slate-200 px-5 py-3">
           <Button variant="secondary" onClick={clear} disabled={active === 0}>
             Clear filters
           </Button>

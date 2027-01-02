@@ -53,6 +53,7 @@ export const router = createBrowserRouter([
               { path: 'manage/hotels/:id/calendar', lazy: () => import('../manage/CalendarPage.tsx') },
               { path: 'manage/hotels/:id/flash-sales', lazy: () => import('../manage/SalesPage.tsx') },
               { path: 'manage/hotels/:id/flash-sales/new', lazy: () => import('../manage/NewSalePage.tsx') },
+              { path: 'manage/hotels/:id/reviews', lazy: () => import('../manage/ReviewsPage.tsx') },
               { path: 'manage/hotels/:id/rooms', lazy: () => import('../manage/RoomsPage.tsx') },
               { path: 'manage/hotels/:id/details', lazy: () => import('../manage/DetailsPage.tsx') },
             ],

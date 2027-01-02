@@ -1,5 +1,4 @@
 import type { ComponentProps, ReactNode } from 'react'
-import { count } from '../lib/text.ts'
 
 const BUTTON = {
   primary: 'bg-orange-400 text-navy-950 hover:bg-orange-300 font-semibold',
@@ -60,11 +59,15 @@ export function Notice({ title, children, action, wholePage = false }: NoticePro
   )
 }
 
-export function Stars({ rating }: { rating: number }) {
-  if (rating < 1) return null
+/** The class of a hotel, entered by its manager. What guests think is GuestRating. */
+export function HotelClass({ stars }: { stars: number }) {
+  if (stars < 1) return null
   return (
-    <span role="img" aria-label={count(rating, 'star')} className="text-sm tracking-tight text-orange-500">
-      {'★'.repeat(rating)}
-    </span>
+    <p className="text-sm text-slate-600">
+      <span aria-hidden="true" className="mr-1.5 tracking-tight text-orange-500">
+        {'★'.repeat(stars)}
+      </span>
+      {stars}-star hotel
+    </p>
   )
 }

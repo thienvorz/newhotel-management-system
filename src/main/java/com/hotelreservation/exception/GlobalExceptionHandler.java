@@ -38,6 +38,7 @@ public class GlobalExceptionHandler {
             "rooms_hotel_id_room_number_key", new BusinessException("This hotel already has a room with that number", HttpStatus.CONFLICT),
             "users_email_key", new BusinessException("Email already registered", HttpStatus.CONFLICT),
             "uq_reservations_checked_in_room", new BusinessException("The previous guest has not checked out of this room", HttpStatus.CONFLICT),
+            "uq_reviews_reservation", new BusinessException("This stay has been reviewed already", HttpStatus.CONFLICT),
             "hotel_amenities_amenity_id_fkey", new BusinessException("Unknown amenity", HttpStatus.BAD_REQUEST));
 
     @ExceptionHandler(BusinessException.class)

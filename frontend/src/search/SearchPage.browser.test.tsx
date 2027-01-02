@@ -33,7 +33,7 @@ beforeEach(async () => {
       await gate
       const hotel = {
         id: number + 1, name: `Hotel page ${number + 1}`, description: null, city: 'Huế', address: null,
-        starRating: 4, coverPhoto: null, amenityIds: [1], fromPrice: 50, availableRooms: 2,
+        starRating: 4, guestRating: 4.6, reviews: 12, coverPhoto: null, amenityIds: [1], fromPrice: 50, availableRooms: 2,
       }
       return HttpResponse.json({ content: [hotel], page: number, size: 12, totalElements: 30, totalPages: PAGES, last: number + 1 >= PAGES })
     }),
@@ -91,7 +91,7 @@ it('abandons requests whose filters are gone', async () => {
   const sent = vi.spyOn(window, 'fetch') // the mocked server is not told about aborts
   await open('/hotels')
   await expect.poll(() => calls.length).toBe(1)
-  await page.getByLabelText('Star rating').selectOptions('5')
+  await page.getByLabelText('Hotel class').selectOptions('5')
   await expect.poll(() => calls.length).toBe(2)
   const searches = () => sent.mock.calls.map(([r]) => r as Request).filter((r) => r.url.includes('size=12'))
   await expect.poll(() => searches().map((r) => r.signal.aborted)).toEqual([true, false])

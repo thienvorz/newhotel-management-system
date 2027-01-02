@@ -48,7 +48,8 @@ public class SecurityConfig {
                     "/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**")
                 .permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook").permitAll() // checked by signature
-                .requestMatchers(HttpMethod.GET, "/api/v1/hotels/*", "/api/v1/hotels/*/rooms").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/v1/hotels/*", "/api/v1/hotels/*/rooms",
+                    "/api/v1/hotels/*/reviews", "/api/v1/hotels/*/rating").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/v1/images/**").permitAll() // <img> can't send a token
                 .requestMatchers(HttpMethod.GET, "/api/v1/flash-sales", "/api/v1/flash-sales/*", "/api/v1/flash-sales/*/queue/*").permitAll()
                 .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")

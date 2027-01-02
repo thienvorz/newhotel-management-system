@@ -5,11 +5,15 @@ import { AMENITIES, ROOM_TYPES } from '../lib/labels.ts'
 type RoomType = components['schemas']['RoomResponse']['roomType']
 
 export const SORTS = {
-  'starRating,desc': 'Highest star rating',
+  'starRating,desc': 'Highest hotel class',
+  'guestRating,desc': 'Best guest rating',
   'price,asc': 'Lowest price',
   'price,desc': 'Highest price',
 } as const
 export type Sort = keyof typeof SORTS
+
+/** To choose the lowest guest rating from. */
+export const GUEST_RATINGS: readonly number[] = [4.5, 4, 3.5, 3]
 
 export interface Criteria {
   city?: string
@@ -18,7 +22,10 @@ export interface Criteria {
   guests?: number
   minPrice?: number
   maxPrice?: number
+  /** The class of the hotel. */
   starRating?: number
+  /** The average of its reviews. */
+  minGuestRating?: number
   amenityIds?: number[]
   roomType?: RoomType
   sort: Sort
@@ -53,6 +60,7 @@ export function parseCriteria(params: URLSearchParams, now = new Date()): Criter
   criteria.minPrice = numberIn(params, 'minPrice', 0, 99_999_999, false)
   criteria.maxPrice = numberIn(params, 'maxPrice', 0, 99_999_999, false)
   criteria.starRating = numberIn(params, 'stars', 1, 5)
+  criteria.minGuestRating = GUEST_RATINGS.find((rating) => String(rating) === params.get('rating'))
 
   const amenityIds = [...new Set((params.get('amenities') ?? '').split(',').map(Number))].filter((id) => AMENITIES.has(id)).sort()
   if (amenityIds.length) criteria.amenityIds = amenityIds
@@ -78,6 +86,7 @@ export function toParams(c: Criteria): URLSearchParams {
   set('minPrice', c.minPrice)
   set('maxPrice', c.maxPrice)
   set('stars', c.starRating)
+  set('rating', c.minGuestRating)
   set('amenities', c.amenityIds?.join(','))
   set('type', c.roomType)
   if (c.sort !== 'starRating,desc') set('sort', c.sort)

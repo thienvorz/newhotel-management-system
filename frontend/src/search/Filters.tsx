@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { AMENITIES, ROOM_TYPES } from '../lib/labels.ts'
 import { Field, inputClass } from '../ui/controls.tsx'
-import type { Criteria } from './criteria.ts'
+import { GUEST_RATINGS, type Criteria } from './criteria.ts'
 
 type Change = (patch: Partial<Criteria>, options?: { replace: boolean }) => void
 
@@ -45,8 +45,26 @@ export function Filters({ criteria, onChange, idPrefix }: { criteria: Criteria; 
         </div>
       </fieldset>
       <div>
+        <label htmlFor={`${idPrefix}-rating`} className={`block ${legend}`}>
+          Guest rating
+        </label>
+        <select
+          id={`${idPrefix}-rating`}
+          className={inputClass}
+          value={criteria.minGuestRating ?? ''}
+          onChange={(e) => onChange({ minGuestRating: Number(e.target.value) || undefined })}
+        >
+          <option value="">Any</option>
+          {GUEST_RATINGS.map((rating) => (
+            <option key={rating} value={rating}>
+              {rating.toFixed(1)} or more
+            </option>
+          ))}
+        </select>
+      </div>
+      <div>
         <label htmlFor={`${idPrefix}-stars`} className={`block ${legend}`}>
-          Star rating
+          Hotel class
         </label>
         <select
           id={`${idPrefix}-stars`}

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { describe } from '../api/failure.ts'
 import { count } from '../lib/text.ts'
 import { useUser } from '../session/useUser.ts'
-import { Button, buttonClass, Notice, Stars } from '../ui/controls.tsx'
+import { Button, buttonClass, HotelClass, Notice } from '../ui/controls.tsx'
 import { HotelImage } from '../ui/HotelImage.tsx'
 import { Pager } from '../ui/Pager.tsx'
 import { pageOf } from './filter.ts'
@@ -60,7 +60,7 @@ export function Component() {
                     {hotel.name}
                   </Link>
                 </h2>
-                <Stars rating={hotel.starRating} />
+                <HotelClass stars={hotel.starRating} />
                 <p className="mt-1 text-sm wrap-break-word text-slate-600">{[hotel.address, hotel.city].filter(Boolean).join(', ')}</p>
               </div>
             </li>

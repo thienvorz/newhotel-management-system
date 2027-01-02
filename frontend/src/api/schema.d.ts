@@ -44,6 +44,87 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/reviews/{id}/hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hide a review and its reply from guests
+         * @description It no longer counts. The author and the hotel see the reason.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["HideRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Show a hidden review again */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -747,6 +828,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hotels/{hotelId}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What guests think of a hotel: average, number of reviews and how many gave each rating */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    hotelId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["HotelRatingResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/hotels/{hotelId}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Reviews of a hotel, newest first
+         * @description For more, send "next" as "before".
+         */
+        get: {
+            parameters: {
+                query?: {
+                    before?: number;
+                    size?: number;
+                };
+                header?: never;
+                path: {
+                    hotelId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["CursorPageReviewResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hotels/{hotelId}/rooms": {
         parameters: {
             query?: never;
@@ -1379,6 +1560,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/manager/hotels/{hotelId}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The rating of a hotel you manage, open or closed */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    hotelId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["HotelRatingResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/manager/hotels/{hotelId}/reopen": {
         parameters: {
             query?: never;
@@ -1575,6 +1803,109 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manager/hotels/{hotelId}/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Reviews of a hotel you manage, newest first, with those hidden by an admin */
+        get: {
+            parameters: {
+                query?: {
+                    before?: number;
+                    size?: number;
+                };
+                header?: never;
+                path: {
+                    hotelId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["CursorPageHotelReviewResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/manager/hotels/{hotelId}/reviews/{id}/reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reply to a review, or change the reply
+         * @description 409 if the review has changed since the given version.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    hotelId: number;
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReplyRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2029,6 +2360,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/reservations/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Your review of a stay, and whether you can write or change it now */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["MyReviewResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Change your review
+         * @description 409 once the hotel has replied, or if it has changed since the given version.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReviewRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["MyReviewResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /**
+         * Review a stay after checking out
+         * @description 409 if there is a review already, or it is too early or too late.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReviewRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["MyReviewResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        /** Delete your review for good; the stay can't be reviewed again */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "*/*": components["schemas"]["MyReviewResponse"];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2071,6 +2556,16 @@ export interface components {
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
+        };
+        CursorPageHotelReviewResponse: {
+            content: components["schemas"]["HotelReviewResponse"][];
+            /** Format: int64 */
+            next: number | null;
+        };
+        CursorPageReviewResponse: {
+            content: components["schemas"]["ReviewResponse"][];
+            /** Format: int64 */
+            next: number | null;
         };
         DashboardResponse: {
             /** Format: int64 */
@@ -2130,6 +2625,9 @@ export interface components {
             /** Format: date-time */
             startsAt: string;
         };
+        HideRequest: {
+            reason: string;
+        };
         HotelCalendarResponse: {
             blocks: components["schemas"]["CalendarBlock"][];
             /** Format: date */
@@ -2142,6 +2640,12 @@ export interface components {
             photos: components["schemas"]["PhotoResponse"][];
             /** Format: int64 */
             version: number;
+        };
+        HotelRatingResponse: {
+            average: number | null;
+            counts: components["schemas"]["RatingCount"][];
+            /** Format: int32 */
+            reviews: number;
         };
         HotelRequest: {
             address?: string;
@@ -2197,6 +2701,30 @@ export interface components {
             /** Format: int64 */
             version: number;
         };
+        HotelReviewResponse: {
+            /** Format: date */
+            checkIn: string;
+            /** Format: date */
+            checkOut: string;
+            comment: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            editedAt: string | null;
+            guestName: string;
+            hiddenReason: string | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            rating: number;
+            /** Format: date-time */
+            repliedAt: string | null;
+            reply: string | null;
+            /** Format: int64 */
+            reservationId: number;
+            /** Format: int64 */
+            version: number;
+        };
         HotelSearchRequest: {
             amenityIds?: number[];
             /** Format: date */
@@ -2207,6 +2735,7 @@ export interface components {
             /** Format: int32 */
             guests?: number;
             maxPrice?: number;
+            minGuestRating?: number;
             minPrice?: number;
             /** @enum {string} */
             roomType?: "STANDARD" | "DELUXE" | "PREMIUM" | "SUITE";
@@ -2222,9 +2751,12 @@ export interface components {
             coverPhoto: components["schemas"]["PhotoResponse"] | null;
             description: string | null;
             fromPrice: number;
+            guestRating: number | null;
             /** Format: int64 */
             id: number;
             name: string;
+            /** Format: int32 */
+            reviews: number;
             /** Format: int32 */
             starRating: number;
         };
@@ -2240,6 +2772,28 @@ export interface components {
             photoId: string | null;
             /** @enum {string} */
             role: "CUSTOMER" | "HOTEL_MANAGER" | "ADMIN";
+        };
+        MyReview: {
+            comment: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            editedAt: string | null;
+            hiddenReason: string | null;
+            /** Format: int32 */
+            rating: number;
+            /** Format: date-time */
+            repliedAt: string | null;
+            reply: string | null;
+            /** Format: int64 */
+            version: number;
+        };
+        MyReviewResponse: {
+            canWrite: boolean;
+            deleted: boolean;
+            review: components["schemas"]["MyReview"] | null;
+            /** Format: date */
+            writeUntil: string;
         };
         PageResponseFlashSaleResponse: {
             content: components["schemas"]["FlashSaleResponse"][];
@@ -2316,6 +2870,12 @@ export interface components {
             state: "LOBBY" | "WAITING" | "ADMITTED";
             ticket: string;
         };
+        RatingCount: {
+            /** Format: int32 */
+            rating: number;
+            /** Format: int32 */
+            reviews: number;
+        };
         RefreshRequest: {
             refreshToken: string;
         };
@@ -2323,6 +2883,11 @@ export interface components {
             email: string;
             fullName: string;
             password: string;
+        };
+        ReplyRequest: {
+            text: string;
+            /** Format: int64 */
+            version?: number;
         };
         ReservationRequest: {
             /** Format: date */
@@ -2357,6 +2922,28 @@ export interface components {
             /** @enum {string} */
             status: "PENDING" | "LOCK_ROOM" | "PAYMENT_PENDING" | "CONFIRMED" | "CHECKED_IN" | "CHECKED_OUT" | "COMPLETED" | "CANCELLED";
             totalAmount: number;
+        };
+        ReviewRequest: {
+            comment: string;
+            /** Format: int32 */
+            rating: number;
+            /** Format: int64 */
+            version?: number;
+        };
+        ReviewResponse: {
+            comment: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            editedAt: string | null;
+            guest: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            rating: number;
+            /** Format: date-time */
+            repliedAt: string | null;
+            reply: string | null;
         };
         RoomRequest: {
             /** Format: int32 */

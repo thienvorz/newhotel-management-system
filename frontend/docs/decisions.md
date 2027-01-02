@@ -140,13 +140,29 @@ Chờ thanh toán và kết quả cùng nằm ở `/my-bookings/{id}`, nên tả
 - **Giờ nhận, trả phòng là chữ `HH:mm`**, không kèm múi giờ: đó là giờ ở khách sạn, không đổi theo máy của khách.
 - **Nội quy hiện dạng chữ thường** (`whitespace-pre-line`), giữ xuống dòng, không hiểu HTML.
 
-## 13. Kiểm thử
+## 13. Đánh giá khách sạn
+
+- **Điểm nằm ở bảng riêng `hotel_ratings`**, lưu số lượng từng mức sao. Để trong `hotels` thì mỗi đánh giá mới phải sửa dòng của khách sạn, dễ làm tăng `version` và manager đang sửa thông tin bị 409 vô cớ. Tính lại từ bảng `reviews` ở mỗi lần tìm phòng thì càng nhiều đánh giá càng chậm.
+- **Cộng trừ bằng SQL (`rated_5 = rated_5 + 1`), không đọc ra rồi ghi lại.** Hai người gửi cùng lúc thì người sau chờ người trước rồi cộng tiếp. Đọc ra, tính trong Java rồi ghi vào thì cả hai cùng đọc một số và mất một đánh giá. Trung bình và điểm xếp hạng là cột do database tự tính, nên không thể lệch với số lượng.
+- **Khoá đánh giá trước, dòng điểm sau, luôn theo thứ tự đó.** Admin ẩn đúng lúc khách đang sửa thì một bên phải chờ, nên không trừ nhầm số sao cũ. Thứ tự cố định thì không có deadlock.
+- **Xếp hạng bằng Bayesian average:** (35 + tổng số sao) / (10 + số đánh giá), như thể ai cũng có sẵn 10 đánh giá 3,5 sao. Dùng hằng số chứ không dùng trung bình toàn hệ thống, vì số đó thay đổi sau mỗi đánh giá và phải tính lại mọi khách sạn. Khách chỉ thấy trung bình thật, và trang tìm phòng có một câu giải thích thứ tự.
+- **Lọc theo điểm đã làm tròn:** 3,95 hiện là "4.0" nên phải nằm trong "4.0 or more".
+- **Cursor là số của đánh giá cuối cùng đã xem** (`useInfiniteQuery`). Dùng số trang thì có một đánh giá mới là trang sau lặp lại một cái. Số chỉ tăng, và phép so sánh vẫn đúng khi chính đánh giá đó đã bị xoá.
+- **Chưa chọn sao thì không chọn sẵn,** vì nhiều người sẽ gửi luôn giá trị có sẵn.
+- **Chọn sao là năm radio button thật** (`StarPicker.tsx`), chỉ vẽ thành hình sao. Trình duyệt lo phím mũi tên, Tab và số thứ tự cho trình đọc màn hình; tự viết bằng `div` thì phải làm lại tất cả.
+- **Mất câu trả lời:** đọc lại đánh giá. Giống hệt cái vừa gửi là đã lưu. Gửi lại vẫn an toàn, vì database chỉ nhận một đánh giá mỗi đơn.
+- **409 khi đang sửa:** còn sửa được thì giữ nguyên chữ khách đã gõ và hỏi có muốn thay không; khách sạn đã trả lời hoặc admin đã ẩn thì nói rõ lý do. Form nhớ `version` lúc mở, không lấy bản mới mà TanStack Query vừa tải về, nếu không sẽ đè lên mà không ai biết.
+- **Manager trả lời đúng bản đã đọc:** khách sửa trong lúc manager đang gõ thì hộp thoại hiện bản mới và yêu cầu đọc lại.
+- **Tên được rút gọn ở backend.** Rút gọn ở frontend thì tên đầy đủ vẫn nằm trong câu trả lời của API. Có người nhập email hay số điện thoại vào ô tên, nên từ đầu tiên không phải toàn chữ cái thì chỉ giữ một chữ.
+- **Hộp bộ lọc trên điện thoại:** thêm một ô lọc làm nút "Show results" che mất một ô đánh dấu, axe trong E2E báo lỗi. Nay chỉ phần bộ lọc cuộn, hàng nút đứng yên bên dưới.
+
+## 14. Kiểm thử
 
 - **Chromium thật thay cho jsdom:** jsdom không có Web Locks, IndexedDB và `<dialog>`, đúng những thứ cần test.
 - **E2E trên stack riêng** (`e2e/docker-compose.yml`): image thật của backend và nginx, database trong RAM, không đụng dữ liệu phát triển.
 - **Check-in phải có khách tới hôm nay, mà API chỉ nhận đặt từ ngày mai:** E2E ghi thẳng đơn vào Postgres của stack E2E (`sql` trong `e2e/manager.ts`), và mỗi test tự xoá dữ liệu của mình.
 - **Không cho thử lại test lỗi:** test đạt ở lần hai thường đang che một race.
 
-## 14. Phiên bản thư viện
+## 15. Phiên bản thư viện
 
 TypeScript 5.9 và ESLint 9 chứ không phải bản mới nhất: tại 01/2027, `openapi-typescript` và `typescript-eslint` chưa hỗ trợ TypeScript 7, `eslint-plugin-jsx-a11y` chưa hỗ trợ ESLint 10.

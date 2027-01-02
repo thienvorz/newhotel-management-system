@@ -12,6 +12,8 @@ import { count } from '../lib/text.ts'
 import { useUser } from '../session/useUser.ts'
 import { Button, buttonClass, Notice } from '../ui/controls.tsx'
 import { CancelBooking } from './CancelBooking.tsx'
+import { hasLeft } from './review.ts'
+import { TripReview } from './TripReview.tsx'
 import { canCancel, tripQuery, wasNeverPaid, type Trip } from './queries.ts'
 
 const time = new Intl.DateTimeFormat('en-US', { timeStyle: 'short' })
@@ -120,6 +122,7 @@ function TripDetails({ trip, email, offline }: { trip: Trip; email: string; offl
           </Link>
         </div>
       </section>
+      {hasLeft(trip) && <TripReview trip={trip} email={email} />}
     </>
   )
 }
