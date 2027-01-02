@@ -150,6 +150,50 @@
         ],
         "type": "object"
       },
+      "CursorPageHotelReviewResponse": {
+        "properties": {
+          "content": {
+            "items": {
+              "$ref": "#/components/schemas/HotelReviewResponse"
+            },
+            "type": "array"
+          },
+          "next": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "content",
+          "next"
+        ],
+        "type": "object"
+      },
+      "CursorPageReviewResponse": {
+        "properties": {
+          "content": {
+            "items": {
+              "$ref": "#/components/schemas/ReviewResponse"
+            },
+            "type": "array"
+          },
+          "next": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "content",
+          "next"
+        ],
+        "type": "object"
+      },
       "DashboardResponse": {
         "properties": {
           "activeReservations": {
@@ -338,6 +382,19 @@
         ],
         "type": "object"
       },
+      "HideRequest": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "type": "object"
+      },
       "HotelCalendarResponse": {
         "properties": {
           "blocks": {
@@ -385,6 +442,32 @@
         "required": [
           "photos",
           "version"
+        ],
+        "type": "object"
+      },
+      "HotelRatingResponse": {
+        "properties": {
+          "average": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "counts": {
+            "items": {
+              "$ref": "#/components/schemas/RatingCount"
+            },
+            "type": "array"
+          },
+          "reviews": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "average",
+          "counts",
+          "reviews"
         ],
         "type": "object"
       },
@@ -613,6 +696,86 @@
         ],
         "type": "object"
       },
+      "HotelReviewResponse": {
+        "properties": {
+          "checkIn": {
+            "format": "date",
+            "type": "string"
+          },
+          "checkOut": {
+            "format": "date",
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "editedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "guestName": {
+            "type": "string"
+          },
+          "hiddenReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rating": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "repliedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reply": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reservationId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "checkIn",
+          "checkOut",
+          "comment",
+          "createdAt",
+          "editedAt",
+          "guestName",
+          "hiddenReason",
+          "id",
+          "rating",
+          "repliedAt",
+          "reply",
+          "reservationId",
+          "version"
+        ],
+        "type": "object"
+      },
       "HotelSearchRequest": {
         "properties": {
           "amenityIds": {
@@ -641,6 +804,13 @@
             "type": "integer"
           },
           "maxPrice": {
+            "type": "number"
+          },
+          "minGuestRating": {
+            "exclusiveMaximum": false,
+            "exclusiveMinimum": false,
+            "maximum": 5,
+            "minimum": 1,
             "type": "number"
           },
           "minPrice": {
@@ -704,12 +874,22 @@
           "fromPrice": {
             "type": "number"
           },
+          "guestRating": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
           "id": {
             "format": "int64",
             "type": "integer"
           },
           "name": {
             "type": "string"
+          },
+          "reviews": {
+            "format": "int32",
+            "type": "integer"
           },
           "starRating": {
             "format": "int32",
@@ -724,8 +904,10 @@
           "coverPhoto",
           "description",
           "fromPrice",
+          "guestRating",
           "id",
           "name",
+          "reviews",
           "starRating"
         ],
         "type": "object"
@@ -781,6 +963,93 @@
           "phone",
           "photoId",
           "role"
+        ],
+        "type": "object"
+      },
+      "MyReview": {
+        "properties": {
+          "comment": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "editedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hiddenReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rating": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "repliedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reply": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "comment",
+          "createdAt",
+          "editedAt",
+          "hiddenReason",
+          "rating",
+          "repliedAt",
+          "reply",
+          "version"
+        ],
+        "type": "object"
+      },
+      "MyReviewResponse": {
+        "properties": {
+          "canWrite": {
+            "type": "boolean"
+          },
+          "deleted": {
+            "type": "boolean"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MyReview"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "writeUntil": {
+            "format": "date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "canWrite",
+          "deleted",
+          "review",
+          "writeUntil"
         ],
         "type": "object"
       },
@@ -1025,6 +1294,23 @@
         ],
         "type": "object"
       },
+      "RatingCount": {
+        "properties": {
+          "rating": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "reviews": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rating",
+          "reviews"
+        ],
+        "type": "object"
+      },
       "RefreshRequest": {
         "properties": {
           "refreshToken": {
@@ -1058,6 +1344,23 @@
           "email",
           "fullName",
           "password"
+        ],
+        "type": "object"
+      },
+      "ReplyRequest": {
+        "properties": {
+          "text": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "type": "string"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text"
         ],
         "type": "object"
       },
@@ -1165,6 +1468,83 @@
           "roomId",
           "status",
           "totalAmount"
+        ],
+        "type": "object"
+      },
+      "ReviewRequest": {
+        "properties": {
+          "comment": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "type": "string"
+          },
+          "rating": {
+            "format": "int32",
+            "maximum": 5,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "version": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "comment",
+          "rating"
+        ],
+        "type": "object"
+      },
+      "ReviewResponse": {
+        "properties": {
+          "comment": {
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "editedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "guest": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rating": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "repliedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reply": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "comment",
+          "createdAt",
+          "editedAt",
+          "guest",
+          "id",
+          "rating",
+          "repliedAt",
+          "reply"
         ],
         "type": "object"
       },
@@ -1368,6 +1748,83 @@
         },
         "tags": [
           "Admin Dashboard"
+        ]
+      }
+    },
+    "/api/v1/admin/reviews/{id}/hidden": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Show a hidden review again",
+        "tags": [
+          "Reviews"
+        ]
+      },
+      "put": {
+        "description": "It no longer counts. The author and the hotel see the reason.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HideRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Hide a review and its reply from guests",
+        "tags": [
+          "Reviews"
         ]
       }
     },
@@ -2024,6 +2481,110 @@
         "summary": "Remove a photo",
         "tags": [
           "Hotel photos"
+        ]
+      }
+    },
+    "/api/v1/hotels/{hotelId}/rating": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/HotelRatingResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "What guests think of a hotel: average, number of reviews and how many gave each rating",
+        "tags": [
+          "Reviews"
+        ]
+      }
+    },
+    "/api/v1/hotels/{hotelId}/reviews": {
+      "get": {
+        "description": "For more, send \"next\" as \"before\".",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "format": "int32",
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageReviewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Reviews of a hotel, newest first",
+        "tags": [
+          "Reviews"
         ]
       }
     },
@@ -2752,6 +3313,47 @@
         ]
       }
     },
+    "/api/v1/manager/hotels/{hotelId}/rating": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/HotelRatingResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "The rating of a hotel you manage, open or closed",
+        "tags": [
+          "Reviews"
+        ]
+      }
+    },
     "/api/v1/manager/hotels/{hotelId}/reopen": {
       "post": {
         "description": "Flash sales that are not over go on selling.",
@@ -2992,6 +3594,122 @@
         "summary": "Check a guest out; nights left are put back on sale, without a refund",
         "tags": [
           "Hotel management"
+        ]
+      }
+    },
+    "/api/v1/manager/hotels/{hotelId}/reviews": {
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageHotelReviewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Reviews of a hotel you manage, newest first, with those hidden by an admin",
+        "tags": [
+          "Reviews"
+        ]
+      }
+    },
+    "/api/v1/manager/hotels/{hotelId}/reviews/{id}/reply": {
+      "put": {
+        "description": "409 if the review has changed since the given version.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "hotelId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReplyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Reply to a review, or change the reply",
+        "tags": [
+          "Reviews"
         ]
       }
     },
@@ -3384,6 +4102,186 @@
         "summary": "Cancel a reservation and release inventory",
         "tags": [
           "Reservations"
+        ]
+      }
+    },
+    "/api/v1/reservations/{id}/review": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReviewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Delete your review for good; the stay can't be reviewed again",
+        "tags": [
+          "Reviews"
+        ]
+      },
+      "get": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReviewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Your review of a stay, and whether you can write or change it now",
+        "tags": [
+          "Reviews"
+        ]
+      },
+      "post": {
+        "description": "409 if there is a review already, or it is too early or too late.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReviewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Review a stay after checking out",
+        "tags": [
+          "Reviews"
+        ]
+      },
+      "put": {
+        "description": "409 once the hotel has replied, or if it has changed since the given version.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyReviewResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "summary": "Change your review",
+        "tags": [
+          "Reviews"
         ]
       }
     }

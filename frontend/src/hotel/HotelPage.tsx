@@ -6,9 +6,12 @@ import { nightsBetween } from '../lib/dates.ts'
 import { AMENITIES, ROOM_TYPES } from '../lib/labels.ts'
 import { formatMoney, stayTotal } from '../lib/money.ts'
 import { count } from '../lib/text.ts'
+import { HotelReviews } from '../reviews/HotelReviews.tsx'
+import { GuestRating } from '../reviews/GuestRating.tsx'
+import { ratingQuery } from '../reviews/queries.ts'
 import { parseCriteria, toParams } from '../search/criteria.ts'
 import { useUser } from '../session/useUser.ts'
-import { Button, buttonClass, Notice, Stars } from '../ui/controls.tsx'
+import { Button, buttonClass, HotelClass, Notice } from '../ui/controls.tsx'
 import { StayPicker, type Stay } from '../ui/StayPicker.tsx'
 import { Gallery } from './Gallery.tsx'
 import { GoodToKnow } from './GoodToKnow.tsx'
@@ -32,6 +35,7 @@ function HotelPage({ id }: { id: number }) {
   const stay = checkIn && checkOut ? { checkIn, checkOut } : null
   const hotel = useQuery(hotelQuery(id))
   const rooms = useQuery(roomsQuery(id, stay))
+  const rating = useQuery(ratingQuery(id))
 
   if (hotel.error && !hotel.data) {
     if (hotel.error instanceof ApiFailure && hotel.error.status === 404) return <Missing />
@@ -59,7 +63,13 @@ function HotelPage({ id }: { id: number }) {
       <Gallery id={id} name={name} photos={photos} />
       <div className="mt-6">
         <h1 className="text-2xl font-bold wrap-break-word text-navy-900 sm:text-3xl">{name}</h1>
-        <Stars rating={starRating} />
+        <HotelClass stars={starRating} />
+        {rating.data && (
+          <div className="mt-1 flex flex-wrap items-center gap-x-3">
+            <GuestRating {...rating.data} />
+            {rating.data.reviews > 0 && <a href="#reviews" className="text-sm font-medium text-navy-700 underline">Read them</a>}
+          </div>
+        )}
         <p className="mt-1 text-slate-600">{[address, city].filter(Boolean).join(', ')}</p>
         {description && <p className="mt-4 max-w-prose whitespace-pre-line">{description}</p>}
         <ul aria-label="Amenities" className="mt-4 flex flex-wrap gap-2">
@@ -98,6 +108,7 @@ function HotelPage({ id }: { id: number }) {
           )}
         </div>
       </section>
+      <HotelReviews hotelId={id} />
     </>
   )
 }

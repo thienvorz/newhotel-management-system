@@ -36,7 +36,7 @@ export const test = base.extend<{
     await use(name)
     const hotels = `(SELECT id FROM hotels WHERE name LIKE ${quote(`${name}%`)})`
     await sql(`DELETE FROM room_inventory WHERE room_id IN (SELECT id FROM rooms WHERE hotel_id IN ${hotels});
-      DELETE FROM reservations WHERE hotel_id IN ${hotels}; DELETE FROM hotels WHERE id IN ${hotels}`)
+      DELETE FROM reviews WHERE hotel_id IN ${hotels}; DELETE FROM reservations WHERE hotel_id IN ${hotels}; DELETE FROM hotels WHERE id IN ${hotels}`)
   },
   asManager: async ({ page, request }, use) => {
     const headers = await tokenOf(request, 'manager@hotel.com', 'password123')

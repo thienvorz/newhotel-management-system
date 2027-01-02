@@ -48,7 +48,7 @@ export async function signIn(page: Page, email: string, password = 'password123'
 /** Leaving the page before the tokens are deleted would keep the session, so this waits until they are. */
 export async function signOut(page: Page) {
   await page.getByRole('button', { name: 'Sign out' }).click()
-  await expect(page.getByRole('link', { name: 'Sign in' })).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Sign in' })).toBeVisible()
 }
 
 export async function expectAccessible(page: Page) {

@@ -56,10 +56,11 @@ src/
 ├── account/    # hồ sơ: ảnh, tên, số điện thoại, mật khẩu
 ├── search/     # tìm phòng
 ├── hotel/      # chi tiết khách sạn
+├── reviews/    # đánh giá: điểm, danh sách, chọn sao
 ├── booking/    # xác nhận và gửi đơn, chống đơn trùng
 ├── flash/      # flash sale: hàng đợi, tới lượt, mua
-├── trips/      # đơn của tôi, chờ thanh toán, huỷ
-├── manage/     # manager: khách sạn, phòng, đơn, check-in, check-out, lịch phòng, flash sale
+├── trips/      # đơn của tôi, chờ thanh toán, huỷ, viết đánh giá
+├── manage/     # manager: khách sạn, phòng, đơn, check-in, check-out, lịch phòng, flash sale, trả lời đánh giá
 ├── admin/      # số liệu cho admin
 ├── lib/        # ngày, tiền, nhãn, khoá giữa các tab
 └── ui/         # thành phần dùng chung

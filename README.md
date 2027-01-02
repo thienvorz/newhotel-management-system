@@ -141,6 +141,30 @@ A partial unique index allows one checked-in reservation per room, so two guests
 
 ---
 
+## Reviews
+
+| Endpoint | Purpose |
+|----------|---------|
+| `GET /hotels/{id}/rating` | Average, number of reviews and how many gave each rating, for anyone |
+| `GET /hotels/{id}/reviews` | Newest first, for anyone; send `next` as `before` to read on |
+| `GET`, `POST`, `PUT`, `DELETE /reservations/{id}/review` | Your own review of a stay: 1 to 5 and a text |
+| `GET /manager/hotels/{id}/reviews`, `.../rating` | The same for the hotel, hidden reviews included |
+| `PUT /manager/hotels/{id}/reviews/{reviewId}/reply` | The hotel's one reply, which can be changed |
+| `PUT`, `DELETE /admin/reviews/{id}/hidden` | Hide a review, with a reason, or show it again |
+
+Guests can review a stay from check-out until 90 days after the check-out date, and change the review until the hotel replies. Deleting is possible at any time but final, or a guest could get around an admin by deleting a hidden review and writing it again.
+
+- **One review per stay**: a unique constraint decides, so of two sent at once one gets a `409`.
+- **The numbers stay right**: how many gave each rating is kept in `hotel_ratings` and changed in the same transaction as the review. The review is locked first, so what it adds can't change halfway, and the database does the adding, so simultaneous reviews don't overwrite each other.
+- **A review is not a change to the hotel**: the numbers are in a table of their own, so the hotel's `version` stays as it is and a manager who is editing gets no `409`.
+- **Few reviews don't win**: `sort=guestRating,desc` orders by a Bayesian average, as if every hotel had ten more reviews of 3.5. A single 5 (3.64) stays behind 200 reviews of 4.8 (4.74), and hotels without reviews (3.5) stand above those guests disliked. Shown and filtered (`minGuestRating`) is the real average.
+- **Not the star rating**: `starRating` is the class of the hotel, `guestRating` what guests think.
+- **Nothing twice, nothing missing**: reading on starts from the last id, not from a page number, so new reviews don't shift the list.
+- **Seen at once**: the hotel's page reads reviews and rating from the database. Only the search may show a rating that is up to a minute old.
+- **Private**: anyone sees "Jane C.", never the full name, email address, phone number or booking.
+
+---
+
 ## Accounts and sessions
 
 - **Refresh tokens work once**: each refresh returns a new one. If an old one is used again it was copied, so every session of that user ends.
@@ -276,9 +300,9 @@ A Postman collection lives in [`docs/postman_collection.json`](docs/postman_coll
 mvn test
 ```
 
-- **Unit**: `ImageProcessorTest`, `JwtServiceTest`, `PaymentGatewayFactoryTest`
-- **Integration**: `HotelInfoTest`, `HotelPhotosTest`, `ProfileTest`, `FlashSaleTest`, `ManagerApiTest`, `AuthSecurityTest`, `ActuatorExposureTest`, `InvalidDataTest`, `RedisOutageTest`, `AdminDashboardTest`, `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres, Redis and S3 storage)
-- **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one gets the room, the rest are rejected as unavailable, and the database agrees
+- **Unit**: `GuestNameTest`, `ImageProcessorTest`, `JwtServiceTest`, `PaymentGatewayFactoryTest`
+- **Integration**: `ReviewTest`, `HotelInfoTest`, `HotelPhotosTest`, `ProfileTest`, `FlashSaleTest`, `ManagerApiTest`, `AuthSecurityTest`, `ActuatorExposureTest`, `InvalidDataTest`, `RedisOutageTest`, `AdminDashboardTest`, `BookingValidationTest`, `PaymentFlowTest`, `HotelSearchTest`, `StampedeSafeCacheTest`, `AuthControllerTest`, `HotelAuthorizationTest` (Testcontainers Postgres, Redis and S3 storage)
+- **Concurrency**: `ReservationConcurrencyTest` fires 20 simultaneous bookings at one room/date range and asserts exactly one gets the room, the rest are rejected as unavailable, and the database agrees; `ReviewTest` writes, changes, hides and deletes reviews all at once and compares the hotel's rating with the reviews that are left
 - **Load**: k6 scenarios, how to run them and results in [`load-test/`](load-test/README.md)
 
 ---

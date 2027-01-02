@@ -92,14 +92,14 @@ class HotelSearchTest extends AbstractIntegrationTest {
         room(grand, "2", RoomType.SUITE, 4, 5000);
         room(budget, "1", RoomType.STANDARD, 2, 500);
 
-        assertThat(names(new HotelSearchRequest(city, null, null, 4, null, null, null, null, null))).containsExactly("Grand");
-        assertThat(names(new HotelSearchRequest(city, null, null, null, null, new BigDecimal("600"), null, null, null))).containsExactly("Budget");
-        assertThat(names(new HotelSearchRequest(city, null, null, null, null, null, 4, null, null))).containsExactly("Grand");
-        assertThat(names(new HotelSearchRequest(city, null, null, null, null, null, null, Set.of(1L, 2L), null))).containsExactly("Grand");
-        assertThat(names(new HotelSearchRequest(city, null, null, null, null, null, null, Set.of(1L), null))).containsExactly("Grand", "Budget");
+        assertThat(names(new HotelSearchRequest(city, null, null, 4, null, null, null, null, null, null))).containsExactly("Grand");
+        assertThat(names(new HotelSearchRequest(city, null, null, null, null, new BigDecimal("600"), null, null, null, null))).containsExactly("Budget");
+        assertThat(names(new HotelSearchRequest(city, null, null, null, null, null, 4, null, null, null))).containsExactly("Grand");
+        assertThat(names(new HotelSearchRequest(city, null, null, null, null, null, null, Set.of(1L, 2L), null, null))).containsExactly("Grand");
+        assertThat(names(new HotelSearchRequest(city, null, null, null, null, null, null, Set.of(1L), null, null))).containsExactly("Grand", "Budget");
         // Grand has a room for 4 and a room under 2000, but not one room that is both.
-        assertThat(names(new HotelSearchRequest(city, null, null, 4, null, new BigDecimal("2000"), null, null, null))).isEmpty();
-        assertThat(names(new HotelSearchRequest("  " + city.toUpperCase(), null, null, null, null, null, null, null, RoomType.SUITE))).containsExactly("Grand");
+        assertThat(names(new HotelSearchRequest(city, null, null, 4, null, new BigDecimal("2000"), null, null, null, null))).isEmpty();
+        assertThat(names(new HotelSearchRequest("  " + city.toUpperCase(), null, null, null, null, null, null, null, RoomType.SUITE, null))).containsExactly("Grand");
     }
 
     @Test
@@ -131,6 +131,49 @@ class HotelSearchTest extends AbstractIntegrationTest {
         assertThat(beyond.totalElements()).isEqualTo(2);
     }
 
+    /** Not to be confused with the class of the hotel: Grand has 5 stars whatever its guests say. */
+    @Test
+    void sortsByGuestRatingWithoutTrustingAFewReviews() {
+        room(grand, "1", RoomType.STANDARD, 2, 1000);
+        room(budget, "1", RoomType.STANDARD, 2, 500);
+        Long loved = hotel("Loved", 2);
+        Long disliked = hotel("Disliked", 4);
+        room(loved, "1", RoomType.STANDARD, 2, 700);
+        room(disliked, "1", RoomType.STANDARD, 2, 700);
+        rate(loved, 0, 0, 0, 40, 160); // 200 reviews, 4.8
+        rate(budget, 0, 0, 0, 0, 1);   // one review, 5.0
+        rate(disliked, 10, 10, 10, 0, 0);
+
+        PageRequest bestFirst = PageRequest.of(0, 20, Sort.by("guestRating").descending());
+        assertThat(searchService.search(any(), bestFirst).content()).extracting(HotelSearchResult::name)
+                .containsExactly("Loved", "Budget", "Grand", "Disliked"); // nothing is known about Grand
+        assertThat(searchService.search(any(), PageRequest.of(0, 20, Sort.by("guestRating"))).content()).extracting(HotelSearchResult::name)
+                .containsExactly("Disliked", "Grand", "Budget", "Loved");
+        assertThat(names(any())).containsExactly("Grand", "Disliked", "Budget", "Loved");
+
+        assertThat(search(any()).content()).filteredOn(h -> h.id().equals(loved)).singleElement().satisfies(h -> {
+            assertThat(h.guestRating()).isEqualByComparingTo("4.8");
+            assertThat(h.reviews()).isEqualTo(200);
+            assertThat(h.starRating()).isEqualTo(2);
+        });
+        assertThat(search(any()).content()).filteredOn(h -> h.id().equals(grand)).singleElement().satisfies(h -> {
+            assertThat(h.guestRating()).isNull();
+            assertThat(h.reviews()).isZero();
+        });
+    }
+
+    @Test
+    void filtersByTheGuestRatingThatIsShown() {
+        room(grand, "1", RoomType.STANDARD, 2, 1000);
+        room(budget, "1", RoomType.STANDARD, 2, 500);
+        rate(budget, 0, 0, 1, 19, 0); // 3.95, shown as 4.0
+
+        assertThat(names(rated("4"))).containsExactly("Budget");
+        assertThat(names(rated("4.0"))).containsExactly("Budget");
+        assertThat(names(rated("4.5"))).isEmpty();
+        assertThat(names(rated("1"))).containsExactly("Budget"); // Grand has no reviews
+    }
+
     @Test
     void rejectsImpossibleRequests() {
         assertThatThrownBy(() -> search(stay(FRIDAY, null))).isInstanceOf(BusinessException.class);
@@ -153,12 +196,21 @@ class HotelSearchTest extends AbstractIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(free));
     }
 
+    private HotelSearchRequest rated(String atLeast) {
+        return new HotelSearchRequest(city, null, null, null, null, null, null, null, null, new BigDecimal(atLeast));
+    }
+
+    private void rate(Long hotelId, int... from1To5) {
+        jdbc.update("INSERT INTO hotel_ratings (hotel_id, rated_1, rated_2, rated_3, rated_4, rated_5) VALUES (?, ?, ?, ?, ?, ?)",
+                hotelId, from1To5[0], from1To5[1], from1To5[2], from1To5[3], from1To5[4]);
+    }
+
     private HotelSearchRequest any() {
-        return new HotelSearchRequest(city, null, null, null, null, null, null, null, null);
+        return new HotelSearchRequest(city, null, null, null, null, null, null, null, null, null);
     }
 
     private HotelSearchRequest stay(LocalDate checkIn, LocalDate checkOut) {
-        return new HotelSearchRequest(city, checkIn, checkOut, null, null, null, null, null, null);
+        return new HotelSearchRequest(city, checkIn, checkOut, null, null, null, null, null, null, null);
     }
 
     private PageResponse<HotelSearchResult> search(HotelSearchRequest request) {

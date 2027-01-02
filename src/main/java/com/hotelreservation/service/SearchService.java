@@ -55,7 +55,7 @@ public class SearchService {
 
         if (!cacheEnabled) return searchRepository.search(criteria, page, size, order);
         // The number belongs to the structure of the result: entries of another one are never read.
-        String key = "search:v2:%s:%d:%d:%s".formatted(order, page, size, criteria);
+        String key = "search:v3:%s:%d:%d:%s".formatted(order, page, size, criteria);
         return cache.get(key, RESULT, freshFor, keepFor, () -> searchRepository.search(criteria, page, size, order));
     }
 
@@ -77,15 +77,16 @@ public class SearchService {
                 r.minPrice() == null ? null : r.minPrice().stripTrailingZeros(),
                 r.maxPrice() == null ? null : r.maxPrice().stripTrailingZeros(),
                 r.starRating(), r.amenityIds() == null || r.amenityIds().isEmpty() ? null : new TreeSet<>(r.amenityIds()),
-                r.roomType());
+                r.roomType(), r.minGuestRating() == null ? null : r.minGuestRating().stripTrailingZeros());
     }
 
     private Order orderOf(Sort sort) {
         Sort.Order first = sort.stream().findFirst().orElse(Sort.Order.desc("starRating"));
         return switch (first.getProperty()) {
-            case "starRating" -> first.isAscending() ? Order.RATING_ASC : Order.RATING_DESC;
+            case "starRating" -> first.isAscending() ? Order.CLASS_ASC : Order.CLASS_DESC;
+            case "guestRating" -> first.isAscending() ? Order.GUEST_RATING_ASC : Order.GUEST_RATING_DESC;
             case "price" -> first.isAscending() ? Order.PRICE_ASC : Order.PRICE_DESC;
-            default -> throw new BusinessException("Sort by starRating or price", HttpStatus.BAD_REQUEST);
+            default -> throw new BusinessException("Sort by starRating, guestRating or price", HttpStatus.BAD_REQUEST);
         };
     }
 }

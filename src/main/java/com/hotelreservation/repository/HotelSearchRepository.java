@@ -23,8 +23,10 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class HotelSearchRepository {
 
+    /** The class of a hotel is its star rating; the guest rating comes from reviews. */
     public enum Order {
-        RATING_DESC("star_rating DESC"), RATING_ASC("star_rating ASC"),
+        CLASS_DESC("star_rating DESC"), CLASS_ASC("star_rating ASC"),
+        GUEST_RATING_DESC("score DESC"), GUEST_RATING_ASC("score ASC"),
         PRICE_ASC("from_price ASC"), PRICE_DESC("from_price DESC");
 
         private final String sql;
@@ -32,7 +34,7 @@ public class HotelSearchRepository {
     }
 
     private record Row(Long id, String name, String description, String city, String address,
-                       int starRating, BigDecimal fromPrice, int availableRooms, long total) {}
+                       int starRating, BigDecimal guestRating, int reviews, BigDecimal fromPrice, int availableRooms, long total) {}
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -49,6 +51,7 @@ public class HotelSearchRepository {
 
         List<HotelSearchResult> content = rows.stream().map(r -> new HotelSearchResult(
                 r.id(), r.name(), r.description(), r.city(), r.address(), r.starRating(),
+                r.guestRating(), r.reviews(),
                 covers.get(r.id()), amenities.getOrDefault(r.id(), Set.of()),
                 r.fromPrice(), r.availableRooms())).toList();
         int totalPages = (int) ((total + size - 1) / size);
@@ -66,6 +69,10 @@ public class HotelSearchRepository {
         if (c.starRating() != null) {
             where.append(" AND h.star_rating >= :stars");
             params.addValue("stars", c.starRating());
+        }
+        if (c.minGuestRating() != null) {
+            where.append(" AND g.average >= :minGuestRating"); // rounded as shown: "4.0" belongs to "4 or more"
+            params.addValue("minGuestRating", c.minGuestRating());
         }
         if (c.guests() != null) {
             where.append(" AND r.capacity >= :guests");
@@ -94,17 +101,20 @@ public class HotelSearchRepository {
             params.addValue("checkIn", c.checkIn()).addValue("checkOut", c.checkOut());
         }
         // Hotel columns are joined after paging, so sorting doesn't carry long descriptions around.
+        // Without reviews the score is 3.5, as in hotel_ratings with all numbers at 0, see V12.
         String sql = """
-                SELECT h.id, h.name, h.description, h.city, h.address, h.star_rating, m.from_price, m.rooms, m.total
-                FROM (SELECT h.id, h.star_rating, min(r.price) AS from_price, count(*) AS rooms, count(*) OVER () AS total
-                      FROM hotels h JOIN rooms r ON r.hotel_id = h.id
+                SELECT h.id, h.name, h.description, h.city, h.address, h.star_rating, m.average, m.reviews, m.from_price, m.rooms, m.total
+                FROM (SELECT h.id, h.star_rating, g.average, coalesce(g.reviews, 0) AS reviews, coalesce(g.score, 3.5) AS score,
+                             min(r.price) AS from_price, count(*) AS rooms, count(*) OVER () AS total
+                      FROM hotels h JOIN rooms r ON r.hotel_id = h.id LEFT JOIN hotel_ratings g ON g.hotel_id = h.id
                       WHERE %1$s
-                      GROUP BY h.id
+                      GROUP BY h.id, g.hotel_id
                       ORDER BY %2$s, h.id LIMIT :limit OFFSET :offset) m
                 JOIN hotels h ON h.id = m.id
                 ORDER BY m.%2$s, h.id""".formatted(where, order.sql);
         return jdbc.query(sql, params, (rs, n) -> new Row(rs.getLong("id"), rs.getString("name"),
                 rs.getString("description"), rs.getString("city"), rs.getString("address"), rs.getInt("star_rating"),
+                rs.getBigDecimal("average"), rs.getInt("reviews"),
                 rs.getBigDecimal("from_price"), rs.getInt("rooms"), rs.getLong("total")));
     }
 

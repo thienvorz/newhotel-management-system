@@ -13,7 +13,14 @@ const base = process.argv[2] ?? process.env.API_URL ?? 'http://127.0.0.1:8080'
 /** Nullable columns in the database, and fields the backend omits when empty. */
 const NULLABLE = {
   HotelResponse: ['description', 'address', 'phone', 'checkInTime', 'checkOutTime', 'houseRules'],
-  HotelSearchResult: ['description', 'address', 'coverPhoto'],
+  HotelSearchResult: ['description', 'address', 'coverPhoto', 'guestRating'],
+  HotelRatingResponse: ['average'],
+  CursorPageReviewResponse: ['next'],
+  CursorPageHotelReviewResponse: ['next'],
+  ReviewResponse: ['editedAt', 'reply', 'repliedAt'],
+  HotelReviewResponse: ['editedAt', 'reply', 'repliedAt', 'hiddenReason'],
+  MyReviewResponse: ['review'],
+  MyReview: ['editedAt', 'reply', 'repliedAt', 'hiddenReason'],
   RoomResponse: ['features'],
   ReservationResponse: ['expiresAt'],
   MyProfile: ['phone', 'photoId'],

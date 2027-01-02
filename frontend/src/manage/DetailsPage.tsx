@@ -20,7 +20,7 @@ const LABELS: Record<keyof HotelForm, string> = {
   city: 'City',
   address: 'Address',
   description: 'Description',
-  starRating: 'Stars',
+  starRating: 'Hotel class',
   phone: 'Phone number',
   checkInTime: 'Check-in from',
   checkOutTime: 'Check-out until',

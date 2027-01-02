@@ -14,7 +14,8 @@ Viết lại `frontend/` bằng React, chia 5 PR (PR 4 tách thành 4a và 4b), 
 | 4a | API lịch phòng; manager: khách sạn, phòng, đơn, check-in, check-out; trang admin | Đã merge (#16) |
 | 4b | Manager: giao diện lịch phòng và flash sale | Đã merge (#17) |
 | 6 | Hồ sơ người dùng: ảnh, tên, số điện thoại, đổi mật khẩu (sửa cả backend) | Đã merge (#18) |
-| 7 | Khách sạn: tải nhiều ảnh, ảnh bìa, số điện thoại, giờ nhận và trả phòng, nội quy, chống ghi đè, mở lại khách sạn (sửa cả backend) | Xong code, chờ merge (nhánh `feat/hotel-info`) |
+| 7 | Khách sạn: tải nhiều ảnh, ảnh bìa, số điện thoại, giờ nhận và trả phòng, nội quy, chống ghi đè, mở lại khách sạn (sửa cả backend) | Đã merge (#19) |
+| 8 | Đánh giá khách sạn: chấm sao, nhận xét, trả lời, admin ẩn, lọc và sắp xếp theo điểm (sửa cả backend) | Xong code, chờ merge (nhánh `feat/reviews`) |
 | 5 | Đo tổng thể và tối ưu | Chưa, để sau các tính năng |
 
 ## Quy tắc chung
@@ -67,8 +68,22 @@ Viết lại `frontend/` bằng React, chia 5 PR (PR 4 tách thành 4a và 4b), 
 - Ảnh bìa là ảnh đứng đầu, không có cờ riêng. Tối đa 20 ảnh (`MAX_PHOTOS`, có ở cả `HotelPhotoService.java` và `src/manage/uploads.ts`).
 - Bảng nào mới trỏ tới `images` thì phải thêm vào `ImageService.deleteUnused`, nếu không job dọn mỗi giờ xoá mất ảnh.
 - `PUT` khách sạn và phòng bắt buộc có `version`. Trang manager đọc `GET /manager/hotels/{id}`, không đọc bản của khách: bản đó nằm trong cache, version cũ thì lưu mãi không được.
-- Đổi cấu trúc dữ liệu trong cache thì tăng số ở `SearchService` (`search:v2`) và `CacheConfig` (`v2:`).
+- Đổi cấu trúc dữ liệu trong cache thì tăng số ở `SearchService` (hiện là `search:v3`) và `CacheConfig` (hiện là `v2:`).
 - Mở lại khách sạn thì flash sale chưa hết giờ bán tiếp; hộp thoại có nói trước.
+
+## PR 8: đánh giá khách sạn
+
+- Chủ dự án đã chốt: viết trong 90 ngày kể từ ngày trả phòng ghi trên đơn; sửa được tới khi khách sạn trả lời; xoá lúc nào cũng được nhưng không viết lại; tên hiện dạng "Jane C."; admin ẩn từ tab Reviews của khách sạn và phải ghi lý do; nhận xét bắt buộc, tối đa 2.000 ký tự.
+- **Hai loại sao:** `starRating` là hạng sao, giao diện gọi là "Hotel class", địa chỉ dùng `stars`. `guestRating` là điểm của khách, "Guest rating", địa chỉ dùng `rating`.
+- Mọi thay đổi của đánh giá phải đi qua `ReviewService.change` để bảng `hotel_ratings` luôn đúng. Sửa hay xoá thẳng bằng SQL thì điểm sẽ lệch.
+- Điểm không nằm trong `HotelResponse`, nên `CacheConfig` không đổi số. Đưa vào đó thì khách không thấy ngay đánh giá vừa gửi.
+- Trang tìm phòng có thể hiện điểm cũ tối đa 1 phút.
+
+Ghi lại, chưa làm:
+
+- Manager không bấm trả phòng thì khách không đánh giá được. Có thể tự trả phòng sau vài ngày.
+- Chưa có nút báo cáo vi phạm. Admin phải mở từng khách sạn mới thấy đánh giá mới.
+- Manager có thể dùng tài khoản khách đặt phòng ở khách sạn của mình rồi tự khen.
 
 ## PR 5: tối ưu và đo
 

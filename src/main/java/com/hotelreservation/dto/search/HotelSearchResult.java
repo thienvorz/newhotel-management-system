@@ -9,7 +9,9 @@ import java.util.Set;
  * A hotel with rooms matching the search. Price and room count cover only those rooms. Cached in
  * Redis as JSON: after changing it, raise the number in the key, see SearchService.
  *
- * @param coverPhoto null if the hotel has no photos
+ * @param starRating  the class of the hotel
+ * @param guestRating the average of its reviews with one decimal, null if it has none
+ * @param coverPhoto  null if the hotel has no photos
  */
 public record HotelSearchResult(
         Long id,
@@ -18,6 +20,8 @@ public record HotelSearchResult(
         String city,
         String address,
         int starRating,
+        BigDecimal guestRating,
+        int reviews,
         PhotoResponse coverPhoto,
         Set<Long> amenityIds,
         BigDecimal fromPrice,

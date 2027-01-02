@@ -64,6 +64,7 @@ function Frame({ id, tab, children }: Props & { id: number }) {
         <NavLink to={`/manage/hotels/${id}`} end className={tabClass}>Bookings</NavLink>
         <NavLink to={`/manage/hotels/${id}/calendar`} className={tabClass}>Calendar</NavLink>
         <NavLink to={`/manage/hotels/${id}/flash-sales`} className={tabClass}>Flash sales</NavLink>
+        <NavLink to={`/manage/hotels/${id}/reviews`} className={tabClass}>Reviews</NavLink>
         {active && <NavLink to={`/manage/hotels/${id}/rooms`} className={tabClass}>Rooms</NavLink>}
         {active && <NavLink to={`/manage/hotels/${id}/details`} className={tabClass}>Details</NavLink>}
       </nav>

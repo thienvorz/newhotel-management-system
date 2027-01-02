@@ -24,15 +24,15 @@ test('finds a hotel from the home page and sees its free rooms @both', async ({ 
 test('keeps filters in the address through reload and the back button', async ({ page }) => {
   await page.goto('/hotels?city=Hanoi')
   await expect(page.getByRole('status')).toHaveText('14 hotels found')
-  await page.getByLabel('Star rating').selectOption('5')
+  await page.getByLabel('Hotel class').selectOption('5')
   await expect(page).toHaveURL(/stars=5/)
   await expect(page.getByRole('status')).not.toHaveText('14 hotels found')
   const filtered = await page.getByRole('status').textContent()
   await page.reload()
-  await expect(page.getByLabel('Star rating')).toHaveValue('5')
+  await expect(page.getByLabel('Hotel class')).toHaveValue('5')
   await expect(page.getByRole('status')).toHaveText(filtered ?? '')
   await page.goBack()
-  await expect(page.getByLabel('Star rating')).toHaveValue('')
+  await expect(page.getByLabel('Hotel class')).toHaveValue('')
   await expect(page.getByRole('status')).toHaveText('14 hotels found')
 })
 
@@ -84,9 +84,9 @@ test('drops a request as soon as its filters are gone', async ({ page }) => {
     const { starRating } = route.request().postDataJSON() as { starRating?: number }
     if (starRating !== 5) await route.continue() // the search for 5 stars never gets an answer
   })
-  await page.getByLabel('Star rating').selectOption('5')
+  await page.getByLabel('Hotel class').selectOption('5')
   await expect(page.locator('ul[aria-busy=true]')).toBeVisible()
-  await page.getByLabel('Star rating').selectOption('4')
+  await page.getByLabel('Hotel class').selectOption('4')
   await expect(page.locator('ul[aria-busy=false]')).toBeVisible()
   expect(aborted).toEqual(['5 net::ERR_ABORTED'])
 })

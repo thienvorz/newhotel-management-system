@@ -170,11 +170,11 @@ class HotelInfoTest extends AbstractIntegrationTest {
     void entriesCachedByAnOlderReleaseDoNoHarm() throws Exception {
         search().andExpect(status().isOk());
         String key = redis.keys("search:*").stream().filter(k -> k.contains(city.toLowerCase())).findFirst().orElseThrow();
-        assertThat(key).startsWith("search:v2:");
+        assertThat(key).startsWith("search:v3:");
         String hotel = """
                 "id":%d,"name":"Old","city":"Hue","starRating":3,"imageUrls":["https://img.test/a.jpg"],"amenityIds":[]""".formatted(id);
         redis.delete(key);
-        redis.opsForValue().set(key.replace("v2", "v1"), Long.MAX_VALUE + "|{\"content\":[{" + hotel
+        redis.opsForValue().set(key.replace("v3", "v2"), Long.MAX_VALUE + "|{\"content\":[{" + hotel
                 + ",\"fromPrice\":1,\"availableRooms\":1}],\"page\":0,\"size\":20,\"totalElements\":1,\"totalPages\":1,\"last\":true}");
         redis.opsForValue().set("hotels::" + id, "{" + hotel + ",\"active\":true}");
 
