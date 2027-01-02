@@ -15,8 +15,11 @@ for (const path of PUBLIC) {
 test('the pages behind a login are accessible @both', async ({ page }) => {
   await signIn(page, 'admin@hotel.com')
   await expect(page).toHaveURL('/admin')
+  const heading = page.locator('main').getByRole('heading', { level: 1 })
+  await expect(heading).toBeVisible()
   await expectAccessible(page)
   await page.goto('/my-bookings')
+  await expect(heading).toBeVisible()
   await expectAccessible(page)
 })
 

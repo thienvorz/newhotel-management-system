@@ -13,7 +13,9 @@ export function Component() {
   const user = useUser()
   const [params] = useSearchParams()
   const page = pageOf(params)
-  const { data, error, refetch, isPlaceholderData } = useQuery(hotelsQuery(page))
+  const closed = params.get('closed') === '1'
+  const { data, error, refetch, isPlaceholderData } = useQuery(hotelsQuery(page, closed))
+  const first = closed ? '?closed=1' : '?'
   const title = user?.role === 'ADMIN' ? 'All hotels' : 'My hotels'
   const add = <Link to="/manage/hotels/new" className={buttonClass()}>Add a hotel</Link>
 
@@ -24,19 +26,26 @@ export function Component() {
         <div>
           <h1 className="text-2xl font-bold text-navy-900">{title}</h1>
           <p role="status" className="text-sm text-slate-700">
-            {data ? count(data.totalElements, 'hotel') : error ? '' : 'Loading…'}
+            {data ? count(data.totalElements, closed ? 'closed hotel' : 'hotel') : error ? '' : 'Loading…'}
           </p>
         </div>
         {add}
       </div>
+      <nav aria-label="Which hotels" className="mb-4 flex gap-2">
+        {([['Open', '?', !closed], ['Closed', '?closed=1', closed]] as const).map(([label, to, current]) => (
+          <Link key={label} to={to} aria-current={current ? 'page' : undefined} className={`${buttonClass('secondary')} ${current ? 'bg-navy-100!' : ''}`}>
+            {label}
+          </Link>
+        ))}
+      </nav>
       {error && !data ? (
         <Notice title="We couldn't load the hotels" action={<Button onClick={() => void refetch()}>Try again</Button>}>
           {describe(error)}
         </Notice>
       ) : !data ? null : data.totalElements === 0 ? (
-        <Notice title="You have no hotels yet">Add your first one. Guests can book it as soon as it has rooms.</Notice>
+        closed ? <Notice title="No closed hotels" /> : <Notice title="You have no open hotels">Add one. Guests can book it as soon as it has rooms.</Notice>
       ) : data.content.length === 0 ? (
-        <Notice title="There are not that many pages" action={<Link to="?" className={buttonClass()}>Go to the first page</Link>} />
+        <Notice title="There are not that many pages" action={<Link to={first} className={buttonClass()}>Go to the first page</Link>} />
       ) : (
         <ul aria-busy={isPlaceholderData} className={`grid gap-4 md:grid-cols-2 ${isPlaceholderData ? 'opacity-50' : ''}`}>
           {data.content.map((hotel) => (
@@ -44,7 +53,7 @@ export function Component() {
               key={hotel.id}
               className="relative flex overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 transition-shadow focus-within:ring-2 focus-within:ring-orange-500 hover:shadow-md"
             >
-              <HotelImage id={hotel.id} url={hotel.imageUrls[0]} className="w-24 shrink-0 sm:w-32" />
+              <HotelImage id={hotel.id} photo={hotel.photos[0]} sizes="200px" className="w-24 shrink-0 sm:w-32" />
               <div className="min-h-28 min-w-0 p-4">
                 <h2 className="font-semibold wrap-break-word text-navy-900">
                   <Link to={`/manage/hotels/${hotel.id}`} className="outline-none after:absolute after:inset-0">
@@ -58,7 +67,7 @@ export function Component() {
           ))}
         </ul>
       )}
-      {data && <Pager page={page} totalPages={data.content.length ? data.totalPages : 0} link={(n) => `?page=${n + 1}`} />}
+      {data && <Pager page={page} totalPages={data.content.length ? data.totalPages : 0} link={(n) => `${first}${closed ? '&' : ''}page=${n + 1}`} />}
     </>
   )
 }

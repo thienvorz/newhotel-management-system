@@ -33,7 +33,7 @@ beforeEach(async () => {
       await gate
       const hotel = {
         id: number + 1, name: `Hotel page ${number + 1}`, description: null, city: 'Huế', address: null,
-        starRating: 4, imageUrls: [], amenityIds: [1], fromPrice: 50, availableRooms: 2,
+        starRating: 4, coverPhoto: null, amenityIds: [1], fromPrice: 50, availableRooms: 2,
       }
       return HttpResponse.json({ content: [hotel], page: number, size: 12, totalElements: 30, totalPages: PAGES, last: number + 1 >= PAGES })
     }),

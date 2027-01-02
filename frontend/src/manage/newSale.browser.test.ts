@@ -10,7 +10,7 @@ import type { SaleForm } from './saleForm.ts'
 type Schemas = components['schemas']
 type Sale = Schemas['FlashSaleResponse']
 
-const room = (id: number, price = 100): Room => ({ id, hotelId: 7, roomNumber: `10${id}`, roomType: 'DELUXE', capacity: 2, price, status: 'AVAILABLE', features: null })
+const room = (id: number, price = 100): Room => ({ id, hotelId: 7, roomNumber: `10${id}`, roomType: 'DELUXE', capacity: 2, price, status: 'AVAILABLE', features: null, version: 0 })
 const checkIn = addDays(serverToday(), 20)
 const form: SaleForm = {
   name: 'Spring', stay: { checkIn, checkOut: addDays(checkIn, 2) }, rooms: [room(1), room(2)], price: '59.50',

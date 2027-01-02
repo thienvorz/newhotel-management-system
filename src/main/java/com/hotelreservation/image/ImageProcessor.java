@@ -32,7 +32,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.Semaphore;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 import java.util.stream.IntStream;
 
 /**
@@ -54,8 +56,34 @@ public class ImageProcessor {
      */
     private final Semaphore pixels = new Semaphore(MAX_PIXELS, true);
 
+    /** JPEG files by width. The size is that of the largest. */
+    public record Photo(int width, int height, Map<Integer, byte[]> files) {}
+
     /** The centred square of the photo as JPEG, in each of the given widths. */
     public Map<Integer, byte[]> squares(InputStreamSource upload, int... widths) throws IOException {
+        BufferedImage square = read(upload, IntStream.of(widths).max().orElseThrow(), ImageProcessor::centredSquare);
+        Map<Integer, byte[]> files = new TreeMap<>();
+        for (int width : widths) files.put(width, jpeg(resize(square, width, width)));
+        return files;
+    }
+
+    /**
+     * The whole photo, reduced until neither side is longer than {@code maxSide}, but never enlarged.
+     *
+     * @param widths which widths to make, given the largest one
+     */
+    public Photo whole(InputStreamSource upload, int maxSide, IntFunction<List<Integer>> widths) throws IOException {
+        BufferedImage largest = read(upload, maxSide, Rectangle::new);
+        int width = largest.getWidth(), height = largest.getHeight();
+        Map<Integer, byte[]> files = new TreeMap<>();
+        for (int w : widths.apply(width)) {
+            files.put(w, jpeg(resize(largest, w, Math.max(1, Math.round((float) height * w / width)))));
+        }
+        return new Photo(width, height, files);
+    }
+
+    /** Part of the photo, upright, and reduced if a side is longer than {@code maxSide}. */
+    private BufferedImage read(InputStreamSource upload, int maxSide, BiFunction<Integer, Integer, Rectangle> part) throws IOException {
         try (var file = upload.getInputStream(); ImageInputStream in = new MemoryCacheImageInputStream(file)) {
             ImageReader reader = readerFor(in);
             try {
@@ -69,11 +97,8 @@ public class ImageProcessor {
 
                 pixels.acquireUninterruptibly(width * height);
                 try {
-                    int largest = IntStream.of(widths).max().orElseThrow();
-                    BufferedImage square = upright(readSquare(reader, width, height, largest), orientation(upload));
-                    Map<Integer, byte[]> result = new TreeMap<>();
-                    for (int size : widths) result.put(size, jpeg(resize(square, size)));
-                    return result;
+                    // Reduced before it is turned, as both make a copy.
+                    return upright(readReduced(reader, part.apply(width, height), maxSide), orientation(upload));
                 } finally {
                     pixels.release(width * height);
                 }
@@ -90,14 +115,23 @@ public class ImageProcessor {
         throw new BusinessException("Please choose a JPEG, PNG or WebP photo", HttpStatus.BAD_REQUEST);
     }
 
-    /** Skips pixels while decoding, so a large photo never has to fit in memory. */
-    private static BufferedImage readSquare(ImageReader reader, int width, int height, int target) throws IOException {
+    private static Rectangle centredSquare(int width, int height) {
         int side = Math.min(width, height);
-        int step = Math.max(1, side / (2 * target)); // at least twice the target, for resize() to average
+        return new Rectangle((width - side) / 2, (height - side) / 2, side, side);
+    }
+
+    /** Skips pixels while decoding, so a large photo never has to fit in memory. */
+    private static BufferedImage readReduced(ImageReader reader, Rectangle part, int maxSide) throws IOException {
+        int longer = Math.max(part.width, part.height);
+        // At most three times the size wanted, yet enough pixels for resize() to average.
+        int step = Math.ceilDiv(longer, 3 * maxSide);
         ImageReadParam param = reader.getDefaultReadParam();
-        param.setSourceRegion(new Rectangle((width - side) / 2, (height - side) / 2, side, side));
+        param.setSourceRegion(part);
         param.setSourceSubsampling(step, step, 0, 0);
-        return unreadableOr(() -> reader.read(0, param));
+        BufferedImage image = unreadableOr(() -> reader.read(0, param));
+        if (longer <= maxSide) return image;
+        double scale = (double) maxSide / longer;
+        return resize(image, Math.max(1, (int) Math.round(part.width * scale)), Math.max(1, (int) Math.round(part.height * scale)));
     }
 
     /** Cameras store the pixels as the sensor saw them and note in the EXIF data how to turn them. */
@@ -112,38 +146,39 @@ public class ImageProcessor {
     }
 
     /** Also replaces transparency, which JPEG lacks, with white. */
-    private static BufferedImage upright(BufferedImage square, int orientation) {
-        int n = square.getWidth();
+    private static BufferedImage upright(BufferedImage image, int orientation) {
+        int w = image.getWidth(), h = image.getHeight();
         AffineTransform turn = switch (orientation) { // each row: x' = a*x + c*y + e, y' = b*x + d*y + f
-            case 2 -> new AffineTransform(-1, 0, 0, 1, n, 0);
-            case 3 -> new AffineTransform(-1, 0, 0, -1, n, n);
-            case 4 -> new AffineTransform(1, 0, 0, -1, 0, n);
+            case 2 -> new AffineTransform(-1, 0, 0, 1, w, 0);
+            case 3 -> new AffineTransform(-1, 0, 0, -1, w, h);
+            case 4 -> new AffineTransform(1, 0, 0, -1, 0, h);
             case 5 -> new AffineTransform(0, 1, 1, 0, 0, 0);
-            case 6 -> new AffineTransform(0, 1, -1, 0, n, 0);
-            case 7 -> new AffineTransform(0, -1, -1, 0, n, n);
-            case 8 -> new AffineTransform(0, -1, 1, 0, 0, n);
+            case 6 -> new AffineTransform(0, 1, -1, 0, h, 0);
+            case 7 -> new AffineTransform(0, -1, -1, 0, h, w);
+            case 8 -> new AffineTransform(0, -1, 1, 0, 0, w);
             default -> new AffineTransform();
         };
-        return draw(n, g -> g.drawImage(square, turn, null));
+        boolean onItsSide = orientation >= 5 && orientation <= 8;
+        return draw(onItsSide ? h : w, onItsSide ? w : h, g -> g.drawImage(image, turn, null));
     }
 
     /** In halves, because one big step would look at only some of the pixels. */
-    private static BufferedImage resize(BufferedImage square, int size) {
-        BufferedImage current = square;
-        while (current.getWidth() > size * 2) current = scaled(current, current.getWidth() / 2);
-        return scaled(current, size);
+    private static BufferedImage resize(BufferedImage image, int width, int height) {
+        BufferedImage current = image;
+        while (current.getWidth() > width * 2) current = scaled(current, current.getWidth() / 2, Math.max(1, current.getHeight() / 2));
+        return scaled(current, width, height);
     }
 
-    private static BufferedImage scaled(BufferedImage square, int size) {
-        return draw(size, g -> g.drawImage(square, 0, 0, size, size, null));
+    private static BufferedImage scaled(BufferedImage image, int width, int height) {
+        return draw(width, height, g -> g.drawImage(image, 0, 0, width, height, null));
     }
 
-    private static BufferedImage draw(int size, Consumer<Graphics2D> drawing) {
-        BufferedImage canvas = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
+    private static BufferedImage draw(int width, int height, Consumer<Graphics2D> drawing) {
+        BufferedImage canvas = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         Graphics2D g = canvas.createGraphics();
         try {
             g.setColor(Color.WHITE);
-            g.fillRect(0, 0, size, size);
+            g.fillRect(0, 0, width, height);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             drawing.accept(g);
         } finally {

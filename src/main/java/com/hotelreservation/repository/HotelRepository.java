@@ -14,7 +14,7 @@ public interface HotelRepository extends JpaRepository<Hotel, Long> {
 
     boolean existsByIdAndActiveTrue(Long id);
 
-    Page<Hotel> findByActiveTrue(Pageable pageable);
+    Page<Hotel> findByActive(boolean active, Pageable pageable);
 
-    Page<Hotel> findByManagerEmailAndActiveTrue(String email, Pageable pageable);
+    Page<Hotel> findByManagerEmailAndActive(String email, boolean active, Pageable pageable);
 }

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { Page } from '@playwright/test'
 import { addDays } from '../src/lib/dates.ts'
 import { expect, expectAccessible, loseAnswer, signIn } from './fixtures.ts'
 import { addBooking, quote, sql, test, today } from './manager.ts'
@@ -139,11 +140,12 @@ test('shows who has booked a room before it is taken out of use', async ({ asMan
 test('does not overwrite what someone else saved in the meantime', async ({ asManager: { page, headers }, hotel, request }) => {
   await page.goto(`/manage/hotels/${hotel.id}/details`)
   await page.getByLabel('Address').fill('2 New Street')
-  const other = { name: hotel.name, city: 'Elsewhere', address: '1 Test Street', starRating: 3, amenityIds: [1, 2] }
+  const other = { name: hotel.name, city: 'Elsewhere', address: '1 Test Street', starRating: 3, checkInTime: '15:00', amenityIds: [1, 2], version: 0 }
   expect((await request.put(`/api/v1/hotels/${hotel.id}`, { headers, data: other })).ok()).toBe(true)
 
   await page.getByRole('button', { name: 'Save changes' }).click()
   await expect(page.getByRole('alert').filter({ hasText: 'Someone else changed this' })).toContainText('City: was “E2E Town”, is now “Elsewhere”')
+  await expect(page.getByText('Check-in from: was “”, is now “3:00 PM”')).toBeVisible()
   expect(await sql(`SELECT address FROM hotels WHERE id = ${hotel.id}`)).toBe('1 Test Street')
   await page.getByRole('button', { name: 'Save my changes on top' }).click()
   await expect(page.getByText('Your changes have been saved.')).toBeVisible()
@@ -151,29 +153,55 @@ test('does not overwrite what someone else saved in the meantime', async ({ asMa
   await expect(page.getByLabel('Pool')).toBeChecked()
 })
 
-test('closes a hotel only after saying what goes on, and still serves its guests', async ({ asManager: { page }, hotel }) => {
+test('closes a hotel only after saying what goes on, still serves its guests, and opens it again', async ({ asManager: { page }, hotel, request }) => {
   const stay = await addBooking(hotel, 'CONFIRMED', 0, 1)
   await addBooking(hotel, 'CONFIRMED', 100, 102)
   await page.goto(`/manage/hotels/${hotel.id}/details`)
   await page.getByRole('button', { name: 'Close hotel…' }).click()
   const dialog = page.getByRole('dialog')
   await expect(dialog).toContainText('2 bookings will go on as if nothing had happened')
-  const confirm = dialog.getByRole('button', { name: 'Close for good' })
+  const confirm = dialog.getByRole('button', { name: 'Close hotel' })
   await expect(confirm).toBeDisabled()
   await dialog.getByLabel("Type the hotel's name to go on").fill(hotel.name)
   await page.route(`**/api/v1/hotels/${hotel.id}`, (route) => (route.request().method() === 'DELETE' ? loseAnswer(route) : route.continue()))
   await confirm.click()
 
-  await expect(page.getByRole('heading', { name: `Closed hotel #${hotel.id}` })).toBeVisible()
+  await expect(page.getByText('This hotel is closed')).toBeVisible()
   await page.reload()
   await page.getByRole('button', { name: 'Check in' }).click()
   await expect(page.getByText('is checked in to room 101')).toBeVisible()
   expect(await statusOf(stay)).toBe('CHECKED_IN')
   await page.goto(`/manage/hotels/${hotel.id}/rooms`)
-  await expect(page.getByText('This hotel is closed.')).toBeVisible()
+  await expect(page.getByText('Nothing can be changed while it is closed')).toBeVisible()
+  expect((await request.get(`/api/v1/hotels/${hotel.id}`)).status()).toBe(404)
+
+  await page.goto('/manage')
+  await page.getByRole('link', { name: 'Closed', exact: true }).click()
+  await expect(page.getByText(/^\d+ closed hotels?$/)).toBeVisible()
+  await page.getByRole('link', { name: hotel.name }).click()
+  await page.getByRole('button', { name: 'Open hotel again…' }).click()
+  await page.route('**/reopen', loseAnswer)
+  await page.getByRole('dialog').getByRole('button', { name: 'Open hotel', exact: true }).click()
+  await expect(page.getByText('The hotel is open again.')).toBeFocused()
+  await expect(page.getByRole('link', { name: 'Details' })).toBeVisible()
+  expect((await request.get(`/api/v1/hotels/${hotel.id}`)).status()).toBe(200)
 })
 
-test('shows names and photo links as they are, and runs nothing in them', async ({ asManager: { page }, hotel, name }) => {
+test('warns that a flash sale goes on when its hotel is opened again', async ({ asManager: { page, headers }, hotel, request }) => {
+  const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
+  const sale = await request.post(`/api/v1/manager/hotels/${hotel.id}/flash-sales`, {
+    headers,
+    data: { name: 'Spring', roomIds: [hotel.rooms[0]!.id], checkIn: addDays(today, 40), checkOut: addDays(today, 42), price: 50, startsAt: at(1), endsAt: at(2) },
+  })
+  expect(sale.ok()).toBe(true)
+  expect((await request.delete(`/api/v1/hotels/${hotel.id}`, { headers })).ok()).toBe(true)
+  await page.goto(`/manage/hotels/${hotel.id}`)
+  await page.getByRole('button', { name: 'Open hotel again…' }).click()
+  await expect(page.getByRole('dialog')).toContainText('1 flash sale that is not over will sell again')
+  await expectAccessible(page)
+})
+
+test('shows names as they are, and runs nothing in them', async ({ asManager: { page }, hotel, name }) => {
   const evil = '<img src=x onerror="document.title=1">'
   const email = `evil-${randomUUID()}@example.com`
   await sql(`INSERT INTO users (email, password, full_name, role) VALUES ('${email}', 'none', ${quote(evil)}, 'CUSTOMER'); UPDATE hotels SET name = ${quote(`${name} ${evil}`)} WHERE id = ${hotel.id}`)
@@ -182,21 +210,6 @@ test('shows names and photo links as they are, and runs nothing in them', async 
   await expect(page.getByRole('heading', { level: 2, name: evil })).toBeVisible()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(`${name} ${evil}`)
 
-  await page.route('https://photos.example/**', (route) =>
-    route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30" fill="teal"/></svg>' }),
-  )
-  await page.getByRole('link', { name: 'Details' }).click()
-  const link = page.getByLabel('Link to a photo')
-  for (const bad of ['javascript:alert(1)', 'http://photos.example/a.jpg']) {
-    await link.fill(bad)
-    await page.getByRole('button', { name: 'Show preview' }).click()
-    await expect(link).toHaveAccessibleDescription('Enter an address that starts with https://')
-  }
-  await link.fill('https://photos.example/a.svg')
-  await page.getByRole('button', { name: 'Show preview' }).click()
-  await page.getByRole('button', { name: 'Add photo' }).click()
-  await expect(page.getByText('The photo has been added.')).toBeVisible()
-  await expect(page.getByAltText('The hotel, number 1')).toBeVisible()
   await sql(`DELETE FROM room_inventory WHERE room_id = ${hotel.rooms[0]!.id}; DELETE FROM reservations WHERE hotel_id = ${hotel.id}; DELETE FROM users WHERE email = '${email}'`)
 })
 
@@ -228,32 +241,37 @@ test('the admin sees the figures and every hotel, page by page', async ({ page, 
   await expect(page.getByRole('heading', { level: 1, name: hotel.name })).toBeVisible()
 })
 
-test('manager pages are accessible and fit the screen @both', async ({ asManager: { page }, hotel }) => {
-  await addBooking(hotel, 'CONFIRMED', 0, 2)
+async function check(page: Page) {
+  await expectAccessible(page)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+}
+
+test('hotel lists, forms and bookings are accessible and fit the screen @both', async ({ asManager: { page }, hotel }) => {
   await addBooking(hotel, 'CHECKED_IN', -1, 2, 1)
-  const check = async () => {
-    await expectAccessible(page)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
-  }
   await expect(page.getByText(/^\d+ hotels$/)).toBeVisible()
-  await check()
+  await check(page)
   await page.goto('/manage/hotels/new')
   await expect(page.getByLabel('Hotel name')).toBeVisible()
-  await check()
+  await check(page)
   await page.goto(`/manage/hotels/${hotel.id}`)
   await page.getByRole('button', { name: 'Check out' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
-  await check()
+  await check(page)
+})
+
+test('rooms and details are accessible and fit the screen @both', async ({ asManager: { page }, hotel }) => {
+  await addBooking(hotel, 'CONFIRMED', 0, 2)
+  await addBooking(hotel, 'CHECKED_IN', -1, 2, 1)
   await page.goto(`/manage/hotels/${hotel.id}/rooms`)
   await page.getByRole('button', { name: 'Change status of room 101' }).click()
   await page.getByLabel('Maintenance').check()
   await expect(page.getByText('These bookings stay as they are')).toBeVisible()
-  await check()
+  await check(page)
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Edit room 101' }).click()
-  await check()
+  await check(page)
   await page.goto(`/manage/hotels/${hotel.id}/details`)
   await page.getByRole('button', { name: 'Close hotel…' }).click()
   await expect(page.getByLabel("Type the hotel's name to go on")).toBeVisible()
-  await check()
+  await check(page)
 })

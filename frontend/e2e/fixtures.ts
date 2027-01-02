@@ -110,3 +110,26 @@ export async function loseAnswer(route: Route) {
   await route.fetch()
   await route.abort('connectionreset')
 }
+
+/**
+ * How long to wait for uploaded photos. The server answers in well under a second, but the first photo on a
+ * new stack also creates the bucket, and a large file takes seconds to get through a browser that shares the
+ * machine with three others.
+ */
+export const UPLOAD = { timeout: 20_000 }
+
+/** A real photo of the given size, drawn by the browser. */
+export async function photo(page: Page, type: 'image/jpeg' | 'image/webp', { width = 1200, height = 800, color = 'teal', name = 'me' } = {}) {
+  const url = await page.evaluate(
+    ([type, width, height, color]) => {
+      const canvas = Object.assign(document.createElement('canvas'), { width, height })
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('no canvas')
+      context.fillStyle = color
+      context.fillRect(0, 0, width, height)
+      return canvas.toDataURL(type)
+    },
+    [type, width, height, color] as const,
+  )
+  return { name, mimeType: type, buffer: Buffer.from(url.split(',')[1] ?? '', 'base64') }
+}

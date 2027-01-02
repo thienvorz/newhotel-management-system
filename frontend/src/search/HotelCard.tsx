@@ -9,7 +9,7 @@ import { HotelImage } from '../ui/HotelImage.tsx'
 export function HotelCard({ hotel, stay }: { hotel: components['schemas']['HotelSearchResult']; stay: string }) {
   return (
     <article className="relative flex flex-col overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-slate-200 transition-shadow focus-within:ring-2 focus-within:ring-orange-500 hover:shadow-md sm:flex-row">
-      <HotelImage id={hotel.id} url={hotel.imageUrls[0]} className="h-40 w-full shrink-0 sm:h-auto sm:min-h-44 sm:w-56" />
+      <HotelImage id={hotel.id} photo={hotel.coverPhoto} sizes="(min-width: 640px) 300px, 100vw" className="h-40 w-full shrink-0 sm:h-auto sm:min-h-44 sm:w-56" />
       <div className="flex min-w-0 flex-1 flex-col gap-3 p-4 sm:flex-row sm:justify-between">
         <div className="min-w-0">
           <h2 className="text-lg font-semibold wrap-break-word text-navy-900">

@@ -24,7 +24,7 @@ public class ImageController {
 
     private final ImageStore store;
 
-    @Operation(summary = "A photo in one of its widths; profile photos have 96 and 256")
+    @Operation(summary = "A photo in one of its widths; profile photos have 96 and 256, hotel photos say theirs")
     @GetMapping(value = "/{id}/{width}.jpg", produces = MediaType.IMAGE_JPEG_VALUE)
     public ResponseEntity<byte[]> get(@PathVariable UUID id, @PathVariable int width) {
         byte[] jpeg = store.get(id, width).orElseThrow(() -> new ResourceNotFoundException("No such photo"));

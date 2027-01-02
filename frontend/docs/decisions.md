@@ -94,9 +94,9 @@ Chờ thanh toán và kết quả cùng nằm ở `/my-bookings/{id}`, nên tả
 ## 9. Manager: không tạo trùng, không đè, không làm mà không báo
 
 - **Tạo khách sạn gửi đúng một lần** (`newHotel.ts`, phần dùng chung với flash sale ở `sentOnce.ts`). Backend không nhận `Idempotency-Key` và chấp nhận hai khách sạn giống hệt nhau, nên không thể "cứ gửi lại" như đặt phòng. Trước khi gửi: tìm khách sạn cùng tên và địa chỉ, rồi ghi form và số của chúng vào IndexedDB. Mất câu trả lời thì tìm một khách sạn giống vậy nhưng **không có trong danh sách ghi trước**. Không thấy thì hỏi, không tự gửi lại. Cả quá trình nằm trong Web Lock, nên bấm đúp hay tab thứ hai phải đợi rồi sẽ thấy khách sạn của lần đầu.
-- **Gửi lại an toàn vì server tự chặn trùng:** thêm phòng (số phòng là duy nhất trong khách sạn), đổi trạng thái phòng, thêm ảnh, đóng khách sạn. Sau khi mất câu trả lời, "số phòng đã có" hay "không tìm thấy khách sạn" nghĩa là lần trước đã thành công.
+- **Gửi lại an toàn vì server tự chặn trùng:** thêm phòng (số phòng là duy nhất trong khách sạn), đổi trạng thái phòng, đóng và mở lại khách sạn. Sau khi mất câu trả lời, "số phòng đã có" hay "không tìm thấy khách sạn" nghĩa là lần trước đã thành công.
 - **Check-in, check-out bị 409** (`desk.ts`): đọc lại đơn. Đã ở trạng thái mong muốn là thành công; chưa đổi mà đúng ngày thì lý do còn lại là khách trước chưa trả phòng. Không dò chữ trong message.
-- **Hai người cùng sửa** (`edits.ts`): form nhớ bản lúc mở. Trước khi lưu đọc lại, khác bản đó thì hiện từng trường "trước, bây giờ, của bạn". "Save my changes on top" chỉ đặt những trường mình đã sửa lên bản mới, nên không xoá thay đổi của người kia. **Giới hạn:** từ lúc đọc tới lúc ghi vẫn có khe hở; chỉ backend mới đóng được.
+- **Hai người cùng sửa** (`edits.ts`): form nhớ nội dung và `version` lúc mở, và gửi version đó khi lưu. Người khác đã lưu trước thì backend trả 409, form hiện từng trường "trước, bây giờ, của bạn". "Save my changes on top" chỉ đặt những trường mình đã sửa lên bản mới, nên không xoá thay đổi của người kia. Trước PR 7 frontend tự đọc lại rồi so sánh, giữa lúc đọc và lúc ghi vẫn có khe hở; nay quyết định nằm ở database.
 - **"Hôm nay" của server:** check-in và số đêm còn lại tính theo ngày UTC của backend, lấy từ header `Date` chứ không từ đồng hồ máy. Ở Việt Nam từ 0 đến 7 giờ sáng hai bên lệch một ngày, và giao diện nói rõ.
 - **Danh sách nhiều trang:** chỗ nào cần tìm hay đếm đều dùng `everyOne` (đi hết mọi trang) hoặc `totalElements` của server, không bao giờ chỉ xem trang đầu.
 - **API lịch trả khoảng đêm, không trả từng ô:** một đơn hay một sale luôn giữ các đêm liền nhau, nên SQL chỉ cần gom nhóm lấy đêm đầu và đêm cuối.
@@ -128,13 +128,25 @@ Chờ thanh toán và kết quả cùng nằm ở `/my-bookings/{id}`, nên tả
 - **Cache hồ sơ có email trong khoá:** câu trả lời về muộn, sau khi người khác đã đăng nhập, không bị nhận nhầm là của họ.
 - **Header cần hồ sơ nên mọi trang tải thêm khoảng 3 KB** (client API và TanStack Query, trước đây trang đăng nhập không cần).
 
-## 12. Kiểm thử
+## 12. Ảnh và thông tin khách sạn
+
+- **Hai version cho một khách sạn:** `version` cho thông tin, `photosVersion` cho ảnh. Dùng chung một số thì người đang viết nội quy bị báo trùng chỉ vì có người thêm một tấm ảnh.
+- **409 rồi vẫn có thể là đã lưu** (`saveFrom` trong `edits.ts`): lần gửi trước thành công nhưng mất câu trả lời, gửi lại thì version đã cũ. Vì vậy gặp 409 thì đọc lại: giống hệt bản của mình là đã lưu. Chỉ khác version mà các trường vẫn như cũ (ví dụ đổi trạng thái phòng) thì lưu tiếp, không hỏi.
+- **Mỗi ảnh một request, gửi lần lượt** (`uploads.ts`). Một ảnh lỗi không làm hỏng ảnh khác, thứ tự đúng như lúc chọn, và server không phải xử lý 20 ảnh cùng lúc. Mất mạng giữa chừng thì báo "không biết đã thêm chưa" thay vì tự gửi lại, vì gửi lại có thể thành hai ảnh giống nhau.
+- **Thứ tự ảnh đổi ngay trên màn hình, bấm tiếp không phải chờ** (`Photos.tsx`). Trong lúc một lần lưu đang chạy, chỉ nhớ thứ tự mới nhất rồi gửi nó sau, nên bấm nhanh mười lần không thành mười request và không mất lần bấm nào. Bản đầu bỏ qua cú bấm đến sớm mà không báo; E2E bắt được lỗi này.
+- **Sắp bằng nút, không kéo thả:** dùng được bằng bàn phím, điện thoại và trình đọc màn hình mà không cần thêm thư viện. Sau khi chuyển chỗ, focus đi theo tấm ảnh.
+- **Chọn cỡ ảnh bằng `srcset`, backend nói mỗi ảnh có những cỡ nào** (`widths`). Frontend không đoán, vì ảnh nhỏ không được phóng to nên có ít cỡ hơn. Khung ảnh có chiều cao cố định nên trang không nhảy khi ảnh tải xong.
+- **CSP chỉ còn `img-src 'self'`:** mọi ảnh đều từ server của mình. Trước đây phải cho mọi trang `https:` vì ảnh là link.
+- **Giờ nhận, trả phòng là chữ `HH:mm`**, không kèm múi giờ: đó là giờ ở khách sạn, không đổi theo máy của khách.
+- **Nội quy hiện dạng chữ thường** (`whitespace-pre-line`), giữ xuống dòng, không hiểu HTML.
+
+## 13. Kiểm thử
 
 - **Chromium thật thay cho jsdom:** jsdom không có Web Locks, IndexedDB và `<dialog>`, đúng những thứ cần test.
 - **E2E trên stack riêng** (`e2e/docker-compose.yml`): image thật của backend và nginx, database trong RAM, không đụng dữ liệu phát triển.
 - **Check-in phải có khách tới hôm nay, mà API chỉ nhận đặt từ ngày mai:** E2E ghi thẳng đơn vào Postgres của stack E2E (`sql` trong `e2e/manager.ts`), và mỗi test tự xoá dữ liệu của mình.
 - **Không cho thử lại test lỗi:** test đạt ở lần hai thường đang che một race.
 
-## 13. Phiên bản thư viện
+## 14. Phiên bản thư viện
 
 TypeScript 5.9 và ESLint 9 chứ không phải bản mới nhất: tại 01/2027, `openapi-typescript` và `typescript-eslint` chưa hỗ trợ TypeScript 7, `eslint-plugin-jsx-a11y` chưa hỗ trợ ESLint 10.

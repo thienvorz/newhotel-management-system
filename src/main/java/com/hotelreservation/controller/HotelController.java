@@ -4,10 +4,9 @@ import com.hotelreservation.dto.hotel.HotelRequest;
 import com.hotelreservation.dto.hotel.HotelResponse;
 import com.hotelreservation.security.SecurityUtils;
 import com.hotelreservation.service.HotelService;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -18,7 +17,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Hotels")
@@ -41,23 +39,18 @@ public class HotelController {
         return ResponseEntity.ok(hotelService.get(id));
     }
 
+    @Operation(summary = "Change a hotel", description = "409 if it has changed since the given version.")
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('HOTEL_MANAGER','ADMIN')")
     public ResponseEntity<HotelResponse> update(@PathVariable Long id, @Valid @RequestBody HotelRequest req) {
         return ResponseEntity.ok(hotelService.update(id, req));
     }
 
+    @Operation(summary = "Close a hotel; its reservations stay as they are")
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('HOTEL_MANAGER','ADMIN')")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
         hotelService.delete(id);
         return ResponseEntity.noContent().build();
-    }
-
-    @PostMapping("/{id}/images")
-    @PreAuthorize("hasAnyRole('HOTEL_MANAGER','ADMIN')")
-    public ResponseEntity<Void> addImage(@PathVariable Long id, @RequestParam @Size(max = 1024) @Pattern(regexp = "https?://\\S+", message = "must be a web address") String url) {
-        hotelService.addImage(id, url);
-        return ResponseEntity.accepted().build();
     }
 }

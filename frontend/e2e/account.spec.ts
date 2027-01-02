@@ -1,23 +1,7 @@
 import type { Page } from '@playwright/test'
-import { expect, expectAccessible, loseAnswer, PASSWORD, signIn, signOut, test } from './fixtures.ts'
+import { expect, expectAccessible, loseAnswer, PASSWORD, photo, UPLOAD, signIn, signOut, test } from './fixtures.ts'
 
 const NEW_PASSWORD = 'matkhau-moi'
-
-/** A real photo of the given size, drawn by the browser. */
-async function photo(page: Page, type: 'image/jpeg' | 'image/webp', width = 1200, height = 800) {
-  const url = await page.evaluate(
-    ([type, width, height]) => {
-      const canvas = Object.assign(document.createElement('canvas'), { width, height })
-      const context = canvas.getContext('2d')
-      if (!context) throw new Error('no canvas')
-      context.fillStyle = 'teal'
-      context.fillRect(0, 0, width, height)
-      return canvas.toDataURL(type)
-    },
-    [type, width, height] as const,
-  )
-  return { name: 'me', mimeType: type, buffer: Buffer.from(url.split(',')[1] ?? '', 'base64') }
-}
 
 const headerPhoto = (page: Page) => page.getByRole('link', { name: /^Account/ }).locator('img')
 const section = (page: Page, name: string) => page.getByRole('region', { name })
@@ -54,15 +38,14 @@ test('uploads, replaces and removes a photo', async ({ page, customer }) => {
   await page.goto('/account')
   const photos = section(page, 'Photo')
   await photos.getByLabel('Choose a photo').setInputFiles(await photo(page, 'image/jpeg'))
-  // The first photo on a new stack takes longer: the server creates the bucket for it.
-  await expect(photos.getByRole('status')).toHaveText('Your photo has been saved.', { timeout: 20_000 })
+  await expect(photos.getByRole('status')).toHaveText('Your photo has been saved.', UPLOAD)
   await expect(headerPhoto(page)).toHaveJSProperty('naturalWidth', 96)
   await expect(photos.locator('img')).toHaveJSProperty('naturalWidth', 256)
   const first = await headerPhoto(page).getAttribute('src')
   await expectAccessible(page)
 
   await photos.getByLabel('Choose another photo').setInputFiles(await photo(page, 'image/webp'))
-  await expect(headerPhoto(page)).not.toHaveAttribute('src', first ?? '')
+  await expect(headerPhoto(page)).not.toHaveAttribute('src', first ?? '', UPLOAD)
   await expect(headerPhoto(page)).toHaveJSProperty('naturalWidth', 96)
 
   await photos.getByRole('button', { name: 'Remove photo' }).click()
@@ -82,7 +65,7 @@ test('explains which photos do not work', async ({ page, customer }) => {
   await expect(photos.getByRole('alert')).toContainText('larger than 10 MB')
   // As large as allowed, so this gets through nginx to the server, which looks inside.
   await choose('image/jpeg', Buffer.alloc(10 * 1024 * 1024))
-  await expect(photos.getByRole('alert')).toContainText("We can't read this photo")
+  await expect(photos.getByRole('alert')).toContainText("We can't read this photo", UPLOAD)
 })
 
 test('changing the password signs out other devices but not this one', async ({ page, customer, browser }) => {

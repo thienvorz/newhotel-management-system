@@ -4,10 +4,10 @@ import { describe, isAnswer } from '../api/failure.ts'
 import { ROOM_TYPES } from '../lib/labels.ts'
 import { Button, Field } from '../ui/controls.tsx'
 import { Modal } from '../ui/Modal.tsx'
-import { withMyChanges } from './edits.ts'
+import { withMyChanges, type Versioned } from './edits.ts'
 import { SelectField, TextField } from './fields.tsx'
-import { EMPTY_ROOM, roomErrors, roomForm, tidyRoom, type Room, type RoomForm } from './forms.ts'
-import { addRoom, updateRoom } from './saveRoom.ts'
+import { EMPTY_ROOM, roomErrors, tidyRoom, type Room, type RoomForm } from './forms.ts'
+import { addRoom, updateRoom, versionedRoom } from './saveRoom.ts'
 import { SomeoneElse } from './SomeoneElse.tsx'
 
 const LABELS: Record<keyof RoomForm, string> = { roomNumber: 'Room number', roomType: 'Type', capacity: 'Sleeps', price: 'Price per night', features: 'Features' }
@@ -23,8 +23,8 @@ interface Props {
 
 export function RoomDialog({ hotelId, room, onDone, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
-  const [base, setBase] = useState(room ? roomForm(room) : EMPTY_ROOM)
-  const [form, setForm] = useState(base)
+  const [base, setBase] = useState<Versioned<RoomForm>>(room ? versionedRoom(room) : { form: EMPTY_ROOM, version: 0 })
+  const [form, setForm] = useState(base.form)
   const [checked, setChecked] = useState(false)
   const [sentBefore, setSentBefore] = useState(false)
   const errors = checked ? roomErrors(form) : {}
@@ -34,7 +34,7 @@ export function RoomDialog({ hotelId, room, onDone, onClose }: Props) {
   }
 
   const save = useMutation({
-    mutationFn: (wanted: { base: RoomForm; form: RoomForm }) =>
+    mutationFn: (wanted: { base: Versioned<RoomForm>; form: RoomForm }) =>
       room ? updateRoom(hotelId, room.id, wanted.base, tidyRoom(wanted.form)) : addRoom(hotelId, tidyRoom(wanted.form), sentBefore),
     onSuccess: (result) => result.kind === 'saved' && onDone(`Room ${form.roomNumber.trim()} has been ${room ? 'changed' : 'added'}.`),
     onError: (error) => setSentBefore(!isAnswer(error)),
@@ -69,21 +69,21 @@ export function RoomDialog({ hotelId, room, onDone, onClose }: Props) {
         {room && <p className="mt-3 text-sm text-slate-600">Bookings already made keep their price, but the guests get the room as you change it here.</p>}
         {theirs && (
           <SomeoneElse
-            base={base}
+            base={base.form}
             mine={tidyRoom(form)}
-            theirs={theirs}
+            theirs={theirs.form}
             labels={LABELS}
             show={(field, value) => (field === 'roomType' ? ROOM_TYPES[value as Room['roomType']] : value)}
             busy={save.isPending}
             onKeepBoth={() => {
-              const both = withMyChanges(base, tidyRoom(form), theirs)
+              const both = withMyChanges(base.form, tidyRoom(form), theirs.form)
               setBase(theirs)
               setForm(both)
               save.mutate({ base: theirs, form: both })
             }}
             onTakeTheirs={() => {
               setBase(theirs)
-              setForm(theirs)
+              setForm(theirs.form)
               save.reset()
             }}
           />

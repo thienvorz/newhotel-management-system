@@ -34,7 +34,7 @@ class ManagerApiTest extends AbstractIntegrationTest {
 
     private static final LocalDate TODAY = LocalDate.now();
     private static final String ROOM = """
-            {"roomNumber":"%s","roomType":"SUITE","capacity":4,"price":%s,"features":"Sea view"}""";
+            {"roomNumber":"%s","roomType":"SUITE","capacity":4,"price":%s,"features":"Sea view","version":0}""";
 
     @Autowired MockMvc mockMvc;
     @Autowired JwtService jwtService;

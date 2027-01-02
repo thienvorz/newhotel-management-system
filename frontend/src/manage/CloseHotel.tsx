@@ -16,7 +16,7 @@ export function CloseHotel({ hotel }: { hotel: Hotel }) {
       <h2 id="close" className="text-lg font-semibold text-navy-900">
         Close this hotel
       </h2>
-      <p className="mt-1 mb-4 text-sm text-slate-700">It disappears from the site for good. Hotels can&apos;t be opened again.</p>
+      <p className="mt-1 mb-4 text-sm text-slate-700">Guests can&apos;t find or book it any more, until you open it again.</p>
       <Button variant="secondary" aria-haspopup="dialog" onClick={() => setOpen(true)}>
         Close hotel…
       </Button>
@@ -25,15 +25,14 @@ export function CloseHotel({ hotel }: { hotel: Hotel }) {
   )
 }
 
-/** Closing twice answers "not found", and so does a hotel whose closing went through without us hearing of it. */
+/** Closing twice answers "not found". */
 async function closeHotel(id: number) {
   try {
     await unwrap(api.DELETE('/api/v1/hotels/{id}', { params: { path: { id } }, signal: AbortSignal.timeout(TIMEOUT_MS) }))
   } catch (error) {
     if (isMissing(error)) return
     if (isAnswer(error)) throw error
-    const gone = await readHotel(id).then(() => false, isMissing)
-    if (!gone) throw error
+    if ((await readHotel(id)).active) throw error
   }
 }
 
@@ -49,7 +48,7 @@ function CloseDialog({ hotel, onClose }: { hotel: Hotel; onClose: () => void }) 
     mutationFn: () => closeHotel(hotel.id),
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: ['hotels', hotel.id] })
-      // Its bookings are the only page left.
+      // Its details can't be changed any more, so go to a page that is left.
       await navigate(`/manage/hotels/${hotel.id}`)
       void queryClient.invalidateQueries({ queryKey: ['manage'] })
     },
@@ -59,9 +58,9 @@ function CloseDialog({ hotel, onClose }: { hotel: Hotel; onClose: () => void }) 
   const needsName = bookings + sales > 0
 
   return (
-    <Modal ref={dialog} title="Close this hotel for good?" onClose={onClose}>
+    <Modal ref={dialog} title="Close this hotel?" onClose={onClose}>
       <p className="mt-2 wrap-break-word text-slate-700">
-        “<bdi>{hotel.name}</bdi>” can no longer be found or booked, nor changed. This can&apos;t be undone.
+        “<bdi>{hotel.name}</bdi>” can no longer be found or booked, nor changed. You can open it again later.
       </p>
       {ongoing.data ? (
         <div className={`mt-3 rounded-xl p-4 text-sm ring-1 ${needsName ? 'bg-orange-50 text-orange-950 ring-orange-200' : 'bg-slate-50 ring-slate-200'}`}>
@@ -84,7 +83,7 @@ function CloseDialog({ hotel, onClose }: { hotel: Hotel; onClose: () => void }) 
               error. Rooms already bought stay bought.
             </p>
           )}
-          <p className="mt-2">The hotel leaves your list. Its bookings stay at the address you will see next: save it.</p>
+          <p className="mt-2">You find the hotel under “Closed” in your list.</p>
         </div>
       ) : ongoing.error ? (
         <p role="alert" className="mt-3 text-sm text-red-700">
@@ -107,7 +106,7 @@ function CloseDialog({ hotel, onClose }: { hotel: Hotel; onClose: () => void }) 
           Keep it open
         </Button>
         <Button disabled={!ongoing.data || close.isPending || (needsName && !sameName(typed, hotel.name))} onClick={() => close.mutate()}>
-          {close.isPending ? 'Closing…' : 'Close for good'}
+          {close.isPending ? 'Closing…' : 'Close hotel'}
         </Button>
       </div>
     </Modal>

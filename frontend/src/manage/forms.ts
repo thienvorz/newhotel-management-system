@@ -1,4 +1,5 @@
 import type { components } from '../api/schema'
+import { phoneProblem } from '../lib/phone.ts'
 
 type Schemas = components['schemas']
 export type Hotel = Schemas['HotelResponse']
@@ -11,6 +12,10 @@ export interface HotelForm {
   address: string
   description: string
   starRating: string
+  phone: string
+  checkInTime: string
+  checkOutTime: string
+  houseRules: string
   amenityIds: readonly number[]
 }
 export interface RoomForm {
@@ -22,7 +27,18 @@ export interface RoomForm {
 }
 export type Errors<T> = { [K in keyof T]?: string }
 
-export const EMPTY_HOTEL: HotelForm = { name: '', city: '', address: '', description: '', starRating: '3', amenityIds: [] }
+export const EMPTY_HOTEL: HotelForm = {
+  name: '',
+  city: '',
+  address: '',
+  description: '',
+  starRating: '3',
+  phone: '',
+  checkInTime: '',
+  checkOutTime: '',
+  houseRules: '',
+  amenityIds: [],
+}
 export const EMPTY_ROOM: RoomForm = { roomNumber: '', roomType: 'STANDARD', capacity: '2', price: '', features: '' }
 
 const byNumber = (ids: readonly number[]) => ids.toSorted((a, b) => a - b)
@@ -33,6 +49,10 @@ export const hotelForm = (hotel: Hotel): HotelForm => ({
   address: hotel.address ?? '',
   description: hotel.description ?? '',
   starRating: String(hotel.starRating),
+  phone: hotel.phone ?? '',
+  checkInTime: hotel.checkInTime ?? '',
+  checkOutTime: hotel.checkOutTime ?? '',
+  houseRules: hotel.houseRules ?? '',
   amenityIds: byNumber(hotel.amenityIds),
 })
 export const roomForm = (room: Room): RoomForm => ({
@@ -50,6 +70,10 @@ export const tidyHotel = (form: HotelForm): HotelForm => ({
   address: form.address.trim(),
   description: form.description.trim(),
   starRating: form.starRating,
+  phone: form.phone.trim(),
+  checkInTime: form.checkInTime,
+  checkOutTime: form.checkOutTime,
+  houseRules: form.houseRules.trim(),
   amenityIds: byNumber(form.amenityIds),
 })
 export const tidyRoom = (form: RoomForm): RoomForm => ({
@@ -72,6 +96,8 @@ export function hotelErrors(form: HotelForm): Errors<HotelForm> {
   const errors: Errors<HotelForm> = {}
   if (!form.name.trim()) errors.name = "Enter the hotel's name."
   if (!form.city.trim()) errors.city = 'Enter the city.'
+  const phone = phoneProblem(form.phone)
+  if (phone) errors.phone = phone
   return errors
 }
 
@@ -89,13 +115,6 @@ export function roomErrors(form: RoomForm): Errors<RoomForm> {
 export function priceOf(text: string): number | null {
   const price = text.trim()
   return /^\d{1,8}(\.\d{1,2})?$/.test(price) && Number(price) > 0 ? Number(price) : null
-}
-
-/** The address to send, or null. Only https, as the site's security policy blocks any other photo. */
-export function photoUrl(text: string): string | null {
-  if (!URL.canParse(text.trim())) return null
-  const { protocol, href } = new URL(text.trim())
-  return protocol === 'https:' && href.length <= 1024 ? href : null
 }
 
 /** "2" before "10", "A2" before "A10". */

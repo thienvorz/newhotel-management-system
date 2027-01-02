@@ -215,7 +215,7 @@ test('lists sales over more than one page, also of a closed hotel', async ({ asM
   await page.getByRole('link', { name: 'Calendar', exact: true }).first().click()
   await expect(square(page, /Jane Customer/)).toHaveCount(1)
   await page.goto(`/manage/hotels/${hotel.id}/flash-sales/new`)
-  await expect(page.getByText('This hotel is closed.')).toBeVisible()
+  await expect(page.getByText('Nothing can be changed while it is closed')).toBeVisible()
 })
 
 async function check(page: Page) {

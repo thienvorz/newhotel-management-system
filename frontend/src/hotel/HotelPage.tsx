@@ -9,8 +9,9 @@ import { count } from '../lib/text.ts'
 import { parseCriteria, toParams } from '../search/criteria.ts'
 import { useUser } from '../session/useUser.ts'
 import { Button, buttonClass, Notice, Stars } from '../ui/controls.tsx'
-import { HotelImage } from '../ui/HotelImage.tsx'
 import { StayPicker, type Stay } from '../ui/StayPicker.tsx'
+import { Gallery } from './Gallery.tsx'
+import { GoodToKnow } from './GoodToKnow.tsx'
 import { hotelQuery, roomsQuery } from './queries.ts'
 
 export function Component() {
@@ -48,14 +49,14 @@ function HotelPage({ id }: { id: number }) {
     )
   }
 
-  const { name, city, address, description, starRating, imageUrls, amenityIds } = hotel.data
+  const { name, city, address, description, starRating, photos, amenityIds } = hotel.data
   const setStay = (next: Stay | null) =>
     setParams(toParams({ ...next, guests, sort: 'starRating,desc', page: 0 }), { replace: true, preventScrollReset: true })
 
   return (
     <>
       <title>{`${name} – StayNow`}</title>
-      <HotelImage id={id} url={imageUrls[0]} className="h-52 w-full rounded-3xl sm:h-72" />
+      <Gallery id={id} name={name} photos={photos} />
       <div className="mt-6">
         <h1 className="text-2xl font-bold wrap-break-word text-navy-900 sm:text-3xl">{name}</h1>
         <Stars rating={starRating} />
@@ -69,6 +70,7 @@ function HotelPage({ id }: { id: number }) {
           ))}
         </ul>
       </div>
+      <GoodToKnow hotel={hotel.data} />
 
       <section className="mt-8">
         <h2 className="text-xl font-semibold text-navy-900">{stay ? 'Available rooms' : 'Rooms'}</h2>

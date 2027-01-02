@@ -34,7 +34,7 @@ class HotelAuthorizationTest extends AbstractIntegrationTest {
     private static final String OTHER_MANAGER = "other-manager@hotel.com";
     private static final String HOTEL = "/api/v1/hotels/1";
     private static final String HOTEL_BODY = """
-            {"name":"%s","city":"Bengaluru","starRating":5}""";
+            {"name":"%s","city":"Bengaluru","starRating":5,"version":%d}""";
     private static final String ROOM_BODY = """
             {"roomNumber":"%s","roomType":"STANDARD","capacity":2,"price":1000}""";
 
@@ -71,14 +71,14 @@ class HotelAuthorizationTest extends AbstractIntegrationTest {
         send(GET, "/api/v1/reservations/me", expired, null).andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.status").value(401));
         send(GET, "/api/v1/reservations/me", null, null).andExpect(status().isUnauthorized());
-        send(PUT, HOTEL, null, HOTEL_BODY.formatted("Hacked")).andExpect(status().isUnauthorized());
+        send(PUT, HOTEL, null, HOTEL_BODY.formatted("Hacked", 0)).andExpect(status().isUnauthorized());
     }
 
     @Test
     void customersAreForbiddenFromStaffEndpoints() throws Exception {
         String customer = token("customer@hotel.com");
 
-        send(POST, "/api/v1/hotels", customer, HOTEL_BODY.formatted("Mine")).andExpect(status().isForbidden())
+        send(POST, "/api/v1/hotels", customer, HOTEL_BODY.formatted("Mine", 0)).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
         send(GET, "/api/v1/admin/dashboard", customer, null).andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.status").value(403));
@@ -88,9 +88,8 @@ class HotelAuthorizationTest extends AbstractIntegrationTest {
     void managersCannotChangeSomeoneElsesHotel() throws Exception {
         String other = token(OTHER_MANAGER);
 
-        send(PUT, HOTEL, other, HOTEL_BODY.formatted("Hacked")).andExpect(status().isForbidden());
+        send(PUT, HOTEL, other, HOTEL_BODY.formatted("Hacked", version())).andExpect(status().isForbidden());
         send(DELETE, HOTEL, other, null).andExpect(status().isForbidden());
-        send(POST, HOTEL + "/images?url=http://evil.test/x.png", other, null).andExpect(status().isForbidden());
         send(POST, HOTEL + "/rooms", other, ROOM_BODY.formatted("666")).andExpect(status().isForbidden());
 
         assertThat(hotelRepository.findById(1L).orElseThrow())
@@ -103,11 +102,15 @@ class HotelAuthorizationTest extends AbstractIntegrationTest {
         for (String email : new String[]{OWNER, "admin@hotel.com"}) {
             String name = "Renamed by " + email;
             send(GET, HOTEL, null, null).andExpect(status().isOk()); // cached copy must not go stale
-            send(PUT, HOTEL, token(email), HOTEL_BODY.formatted(name)).andExpect(status().isOk());
+            send(PUT, HOTEL, token(email), HOTEL_BODY.formatted(name, version())).andExpect(status().isOk());
             send(GET, HOTEL, null, null).andExpect(jsonPath("$.name").value(name));
             send(POST, HOTEL + "/rooms", token(email), ROOM_BODY.formatted("new-" + email))
                     .andExpect(status().isOk());
         }
+    }
+
+    private long version() {
+        return hotelRepository.findById(1L).orElseThrow().getVersion();
     }
 
     private String token(String email) {

@@ -17,6 +17,7 @@ import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.zip.CRC32;
 
@@ -37,6 +38,35 @@ class ImageProcessorTest {
         byte[] photo = withOrientation(encode(quarters(stored, 900, 600), "jpeg"), orientation);
 
         assertThat(quartersOf(process(photo, 96))).isEqualTo("RGBY");
+    }
+
+    /** Unlike a square, a photo on its side also swaps width and height. */
+    @ParameterizedTest
+    @CsvSource({"1,RGBY,900,600", "2,GRYB,900,600", "3,YBGR,900,600", "4,BYRG,900,600",
+            "5,RBGY,600,900", "6,GYRB,600,900", "7,YGBR,600,900", "8,BRYG,600,900"})
+    void wholePhotosKeepTheirProportionsHoweverTheCameraWasHeld(int orientation, String stored, int width, int height) throws IOException {
+        byte[] file = withOrientation(encode(quarters(stored, 900, 600), "jpeg"), orientation);
+
+        ImageProcessor.Photo photo = processor.whole(new ByteArrayResource(file), 1600, largest -> List.of(300, largest));
+
+        assertThat(new int[]{photo.width(), photo.height()}).containsExactly(width, height);
+        assertThat(photo.files()).containsOnlyKeys(300, width);
+        BufferedImage small = ImageIO.read(new ByteArrayInputStream(photo.files().get(300)));
+        assertThat(small.getHeight()).isEqualTo(300 * height / width);
+        assertThat(quartersOf(small)).isEqualTo("RGBY");
+        assertThat(quartersOf(ImageIO.read(new ByteArrayInputStream(photo.files().get(width))))).isEqualTo("RGBY");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"5000,2500,1600,800", "2500,5000,800,1600", "1601,10,1600,10", "1600,900,1600,900", "40,30,40,30", "9000,2,1600,1"})
+    void wholePhotosAreReducedToFitButNeverEnlarged(int width, int height, int newWidth, int newHeight) throws IOException {
+        byte[] file = encode(new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB), "png");
+
+        ImageProcessor.Photo photo = processor.whole(new ByteArrayResource(file), 1600, List::of);
+
+        assertThat(new int[]{photo.width(), photo.height()}).containsExactly(newWidth, newHeight);
+        BufferedImage largest = ImageIO.read(new ByteArrayInputStream(photo.files().get(newWidth)));
+        assertThat(new int[]{largest.getWidth(), largest.getHeight()}).containsExactly(newWidth, newHeight);
     }
 
     /** Java can't write WebP, so here is the test photo in its lossy and its lossless variant. */
@@ -126,8 +156,8 @@ class ImageProcessorTest {
 
     private static String quartersOf(BufferedImage image) {
         StringBuilder found = new StringBuilder();
-        int near = image.getWidth() / 4, far = image.getWidth() * 3 / 4;
-        for (int[] point : new int[][]{{near, near}, {far, near}, {near, far}, {far, far}}) {
+        int left = image.getWidth() / 4, right = image.getWidth() * 3 / 4, top = image.getHeight() / 4, bottom = image.getHeight() * 3 / 4;
+        for (int[] point : new int[][]{{left, top}, {right, top}, {left, bottom}, {right, bottom}}) {
             Color c = new Color(image.getRGB(point[0], point[1]));
             found.append(c.getBlue() > 128 ? 'B' : c.getRed() > 128 ? (c.getGreen() > 128 ? 'Y' : 'R') : 'G');
         }
